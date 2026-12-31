@@ -1,0 +1,16 @@
+bundle_id       = "starter_ul_best_estimate"
+effective_start = "2025-01-01"
+description     = "Synthetic clean-room UL best-estimate basis (4.5% flat, synth_mort, lapse_starter)."
+
+[discount]
+rate = 0.045
+
+[inflation]
+mode = "Flat"
+rate = 0.0
+
+[mortality]
+table = "synth_mort"
+
+[behavior.lapse.base]
+table = "lapse_starter"

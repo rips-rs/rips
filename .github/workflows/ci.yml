@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  DATABASE_URL: postgres://nobody:nobody@127.0.0.1:1/nodb
+  CLICKHOUSE_URL: http://127.0.0.1:1
+  CLICKHOUSE_DATABASE: nodb
+  CLICKHOUSE_USERNAME: nobody
+  CLICKHOUSE_PASSWORD: nobody
+
+jobs:
+  ci:
+    name: fmt · lint · test
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: rips-server/go.mod
+          cache-dependency-path: rips-server/go.sum
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check Cargo.lock is current
+        run: cargo metadata --locked --format-version 1 > /dev/null
+
+      - name: Check formatting
+        run: make fmt
+
+      - name: Lint
+        run: make lint
+
+      - name: Test
+        run: make test
+
+      - name: Build Go binaries
+        run: make worker server prune

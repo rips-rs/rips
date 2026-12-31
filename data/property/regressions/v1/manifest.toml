@@ -1,0 +1,29 @@
+version = "v1"
+
+[[cases]]
+case_id = "prop_reg_leap_short_term"
+file = "prop_reg_leap_short_term.toml"
+family = "term_life"
+expected_rule = "prop_r1_survival_bounds"
+description = "Synthetic 1-year term policy issued on leap day 2024-02-29 with fractional bom_inforce verifying survival bounds and term expiration."
+
+[[cases]]
+case_id = "prop_reg_ul_post_maturity_settlement"
+file = "prop_reg_ul_post_maturity_settlement.toml"
+family = "universal_life"
+expected_rule = "prop_r5_maturity_cessation"
+description = "Synthetic UL policy with legitimate post-maturity settlement disbursement that must not falsely trigger PROP-R5."
+
+[[cases]]
+case_id = "prop_reg_yrt_retention_edge"
+file = "prop_reg_yrt_retention_edge.toml"
+family = "reinsurance_treaty"
+expected_rule = "prop_r7_treaty_limits"
+description = "Synthetic YRT treaty across leap day 2028-02-29 verifying retention and gross - ceded == net bounds."
+
+[[cases]]
+case_id = "prop_reg_zcb_pull_to_par"
+file = "prop_reg_zcb_pull_to_par.toml"
+family = "zero_coupon_bond"
+expected_rule = "prop_r8_zero_coupon_convergence"
+description = "Synthetic 12-month no-default zero-coupon bond verifying monotone pull-to-par and exact par redemption."

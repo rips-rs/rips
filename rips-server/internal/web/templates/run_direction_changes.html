@@ -1,0 +1,109 @@
+{{define "title"}}Direction Changes — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    Direction Changes
+</div>
+
+<h1>Direction Changes</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    Events emitted by the ALM orchestrator's <code>DirectionChangeDetector</code>
+    when reserves, account values, earned rates, or premium cash flows move
+    more than the configured per-run threshold. Persisted to ClickHouse at
+    run completion (table <code>direction_changes</code>); the cross-run
+    analyzer (<code>/runs/compare</code> direction-change diff, future)
+    consumes the same data.
+</div>
+
+<div style="margin: 1rem 0; display: flex; gap: 0.5rem;">
+    <a href="/runs/{{.RunID}}/direction-changes/patterns" class="btn btn-secondary">Patterns across recent runs &rsaquo;</a>
+    <a href="/runs/{{.RunID}}/direction-changes/compare" class="btn btn-secondary">Compare to another run &rsaquo;</a>
+</div>
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong> The server could not establish
+    a connection to ClickHouse at startup. Direction-change history requires
+    ClickHouse — set <code>CLICKHOUSE_URL</code> / <code>CLICKHOUSE_USERNAME</code>
+    / <code>CLICKHOUSE_PASSWORD</code> in the server's environment, restart,
+    and refresh.
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .Events}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No direction-change events recorded for this run.</strong>
+    Either the run completed without crossing any threshold, or
+    <code>direction_change_detection.enabled</code> wasn't set in the run
+    config. Check the run config and the
+    <a href="/runs/{{.RunID}}">run detail</a> page for status.
+</div>
+{{else}}
+
+<div class="card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Run ID</dt>
+            <dd class="mono">{{.RunID}}</dd>
+        </div>
+        <div>
+            <dt>Total Events</dt>
+            <dd>{{len .Events}}</dd>
+        </div>
+        <div>
+            <dt>By Kind</dt>
+            <dd>
+                {{range $k, $v := .KindCounts}}
+                <span class="badge mono" title="{{$k}}">{{$k}}: {{$v}}</span>&nbsp;
+                {{end}}
+            </dd>
+        </div>
+    </dl>
+</div>
+
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Kind</th>
+            <th>Category</th>
+            <th class="text-right">Prev → New</th>
+            <th class="text-right">%Δ</th>
+            <th>Detail</th>
+            <th class="text-right">Trend</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{$runID := .RunID}}
+        {{range .Events}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono">{{.BlockID}}</td>
+            <td><span class="badge">{{.Kind}}</span></td>
+            <td class="mono">{{if .Category}}{{deref .Category}}{{else}}&mdash;{{end}}</td>
+            <td class="mono text-right">
+                {{if and .PrevValue .NewValue}}{{printf "%.4f" (deref .PrevValue)}} → {{printf "%.4f" (deref .NewValue)}}{{else}}&mdash;{{end}}
+            </td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 .PercentageChange)}}</td>
+            <td>{{.Detail}}</td>
+            <td class="text-right">
+                <a href="/runs/{{$runID}}/direction-changes/trend?block={{.BlockID}}&amp;month={{.Month}}&amp;kind={{.Kind}}"
+                   title="Magnitude history for this (block, month, kind) across recent runs">history &rsaquo;</a>
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{end}}
+{{end}}

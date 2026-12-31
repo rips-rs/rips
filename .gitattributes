@@ -1,0 +1,11 @@
+# Append-only project log: use the union merge driver so parallel branches
+# that each append entries merge cleanly (both sides' additions kept, in
+# merge order) instead of conflicting at the file tail every time two PRs
+# land in the same window.
+#
+# Caveat: union merges line-level and NEVER reports a conflict for this
+# file — safe for strictly append-at-end usage, but a mid-file edit racing
+# another mid-file edit would interleave silently. Keep this file append-only.
+# (Decision logs live under training-data/decisions/<id>.json so GitHub merges
+# parallel additions cleanly without relying on merge=union.)
+docs/implementation/completed_features.md merge=union

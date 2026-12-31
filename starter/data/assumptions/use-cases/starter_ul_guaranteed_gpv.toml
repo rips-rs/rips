@@ -1,0 +1,13 @@
+bundle_id       = "starter_ul_guaranteed_gpv"
+effective_start = "2025-01-01"
+description     = "Synthetic clean-room UL guaranteed GPV basis (3% flat, synth_mort)."
+
+[discount]
+rate = 0.03
+
+[inflation]
+mode = "Flat"
+rate = 0.0
+
+[mortality]
+table = "synth_mort"

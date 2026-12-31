@@ -1,0 +1,32 @@
+case_id = "ref_ul_ord_001"
+version = "v1"
+class = "sequential_ul_values"
+regime = "ordinary"
+title = "3-month Universal Life account-value roll-forward with policy fee and COI"
+license = "MIT"
+provenance = "independent_spreadsheet_formula"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Zero mortality decrement, $100/mo premium, $10/mo policy fee, LevelA DB=$100k, guaranteed=0%, monthly COI=(DB-AV)/1000*(2.4/12), credited (1.04^(1/12)-1)."
+expected_intermediates = [
+  { id = "m1_coi_charge", label = "Month-1 COI deduction", metric_id = "cash_flow", expected = 19.982 },
+  { id = "m1_eom_av", label = "Month-1 ending account value", metric_id = "account_value", expected = 70.24722071207 },
+  { id = "m2_eom_av", label = "Month-2 ending account value", metric_id = "account_value", expected = 140.73850798354064 },
+]
+expected_finals = [
+  { id = "m3_eom_av", label = "Month-3 ending account value", metric_id = "account_value", expected = 211.4747097979309 },
+  { id = "m3_surrender_value", label = "Month-3 cash surrender value", metric_id = "account_value", expected = 211.4747097979309 },
+]
+
+[inputs]
+kind = "ul_rollforward"
+issue_age = 40
+face_amount = 100000.0
+initial_premium = 0.0
+annual_premium = 1200.0
+premium_mode = 12
+monthly_policy_fee = 10.0
+annual_coi_per_1000 = 2.4
+credited_rate_annual = 0.04
+max_months = 3

@@ -1,0 +1,27 @@
+case_id = "ref_bond_ord_001"
+version = "v1"
+class = "discounted_bond_cash_flows"
+regime = "ordinary"
+title = "2-year 6% semiannual coupon bond PV at 5% flat annual curve"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Par=1000, coupon_rate=6% -> $30 at m=6,12,18 and $1030 at m=24. df(m)=(1+0.05)^(-m/12); exact EOP discounting."
+expected_intermediates = [
+  { id = "pv_m6", label = "PV of 6-month coupon", metric_id = "bond_market_value", expected = 29.277002188455995 },
+  { id = "pv_m12", label = "PV of 12-month coupon", metric_id = "bond_market_value", expected = 28.57142857142857 },
+  { id = "pv_m18", label = "PV of 18-month coupon", metric_id = "bond_market_value", expected = 27.882859227100944 },
+  { id = "pv_m24", label = "PV of 24-month coupon plus par", metric_id = "bond_market_value", expected = 934.2403628117913 },
+]
+expected_finals = [
+  { id = "total_market_value", label = "Total bond market value", metric_id = "bond_market_value", expected = 1019.9716527987769 },
+]
+
+[inputs]
+kind = "semiannual_coupon"
+par_value = 1000.0
+coupon_rate = 0.06
+remaining_months = 24
+annual_yield = 0.05

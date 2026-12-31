@@ -1,0 +1,28 @@
+case_id = "ref_wl_adv_001"
+version = "v1"
+class = "whole_life_commutation"
+regime = "adverse"
+title = "Substandard high-mortality zero-interest whole life and CRVM 19-pay cap (age 116)"
+license = "MIT"
+provenance = "commutation_hand_derivation"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-15"
+effective_date = "2026-12-15"
+derivation_notes = "4-year horizon to omega=120 with q=[0.60,0.80,0.90,1.00], i=0%, face=1000, m=4: tests zero interest v=1, high mortality commutation, and zeroed year-1 FPT CRVM allowance."
+expected_intermediates = [
+  { id = "nsp_a_x", label = "Zero-interest net single premium equals face", metric_id = "statutory_reserve", expected = 1000.0 },
+  { id = "one_year_term_c0", label = "Year-1 term cost c0", metric_id = "cash_flow", expected = 600.0 },
+  { id = "net_level_premium", label = "Annual net level premium", metric_id = "cash_flow", expected = 672.0430107526881 },
+]
+expected_finals = [
+  { id = "terminal_reserve_y1", label = "Year-1 net level terminal reserve", metric_id = "statutory_reserve", expected = 180.1075268817205 },
+  { id = "terminal_reserve_y2", label = "Year-2 net level terminal reserve", metric_id = "statutory_reserve", expected = 260.752688172043 },
+  { id = "crvm_reserve_y1", label = "Year-1 CRVM full preliminary term reserve", metric_id = "statutory_reserve", expected = 0.0 },
+]
+
+[inputs]
+issue_age = 116
+face_amount = 1000.0
+premium_years = 4
+interest = 0.0
+mortality_rates = [0.6, 0.8, 0.9, 1.0]

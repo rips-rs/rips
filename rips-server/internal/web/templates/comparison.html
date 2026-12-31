@@ -1,0 +1,50 @@
+{{define "title"}}Compare Bases{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo; Compare
+</div>
+
+<h1>Side-by-Side Basis Comparison</h1>
+
+{{if not .Groups}}
+<p class="muted">No assumption groups available.</p>
+{{else}}
+
+<div class="controls">
+    <label for="group-select">Assumption Group:</label>
+    <select id="group-select" onchange="window.location='/compare?group='+this.value">
+        <option value="">Select a group...</option>
+        {{range .Groups}}
+        <option value="{{.Group}}" {{if eq .Group $.SelectedGroup}}selected{{end}}>{{.Group}}</option>
+        {{end}}
+    </select>
+
+    {{if .SelectedAssumption}}
+    <button onclick="document.querySelectorAll('.load-basis-btn').forEach(b => b.click())" class="ml-1">Load All</button>
+    {{end}}
+</div>
+
+{{if .SelectedAssumption}}
+<div class="basis-buttons">
+    {{range .SelectedAssumption.Bases}}
+    <button class="load-basis-btn"
+            hx-get="/compare/partial/{{$.SelectedGroup}}/{{.Name}}"
+            hx-target="#panel-{{.Name}}"
+            hx-swap="innerHTML">
+        {{.Name}}
+    </button>
+    {{end}}
+</div>
+
+<div class="compare-grid">
+    {{range .SelectedAssumption.Bases}}
+    <div class="compare-panel" id="panel-{{.Name}}">
+        <p class="muted">Click button above to load {{.Name}}</p>
+    </div>
+    {{end}}
+</div>
+{{end}}
+
+{{end}}
+{{end}}

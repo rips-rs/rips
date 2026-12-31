@@ -1,0 +1,18 @@
+case_id = "prop_reg_zcb_pull_to_par"
+seed = 20261215
+generator_version = "prop-gen-v1.0.0"
+family = "zero_coupon_bond"
+violated_rule = "prop_r8_zero_coupon_convergence"
+expect_failure = false
+notes = "Clean-room MIT boundary fixture: 12-month no-default zero-coupon bond converging monotonically to par."
+
+[input]
+kind = "zero_coupon_bond"
+boundary = "short_duration"
+par_value = 250000.0
+remaining_months = 12
+discount_yield = 0.05
+coupon_rate = 0.0
+default_charge = 0.0
+pik_fraction = 0.0
+callable = false

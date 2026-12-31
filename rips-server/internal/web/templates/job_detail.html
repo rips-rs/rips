@@ -1,0 +1,971 @@
+{{define "title"}}Job {{.Job.ID}}{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 24px;">
+
+    <!-- ── Breadcrumb + tab strip ──────────────────────────── -->
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span><a href="/runs">RUNS</a><span>·</span>
+        <span class="tm-cyan tm-mono">J-{{truncHash (string .Job.ID)}}</span>
+    </div>
+
+    <!-- ── Header row · run identity · KPIs · actions ──────── -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">
+                {{if .Job.RunName}}{{deref .Job.RunName}}{{else}}Job {{.Job.ID}}{{end}}
+                <span class="tm-code">J-{{truncHash (string .Job.ID)}}</span>
+                {{if .JobType}}<span class="tm-tag tm-tag-violet">{{.JobType}}</span>{{end}}
+                <span class="tm-tag tm-tag-{{if eq (string .Job.Status) "running"}}cyan{{else if eq (string .Job.Status) "completed"}}pos{{else if eq (string .Job.Status) "failed"}}red{{else if eq (string .Job.Status) "queued"}}amber{{else if eq (string .Job.Status) "cancelled"}}slate{{else}}slate{{end}}" id="status-badge" title="Execution Status">{{.Job.Status}}</span>
+                {{if .Job.ResultQuality}}<span class="tm-tag tm-tag-{{resultQualityTone (deref .Job.ResultQuality)}}" id="quality-badge" title="Result Quality">quality: {{deref .Job.ResultQuality}}</span>{{else}}<span class="tm-tag tm-tag-slate" id="quality-badge" style="display: none;" title="Result Quality"></span>{{end}}
+                {{if .Job.PublicationEvidenceUnavailable}}<span class="tm-tag tm-tag-slate" id="publication-badge" title="Publication Status">legacy job: publication evidence unavailable</span>{{else if .Job.PublicationStatus}}<span class="tm-tag tm-tag-{{publicationStatusTone (deref .Job.PublicationStatus)}}" id="publication-badge" title="Publication Status">pub: {{deref .Job.PublicationStatus}}</span>{{else}}<span class="tm-tag tm-tag-slate" id="publication-badge" style="display: none;" title="Publication Status"></span>{{end}}
+            </div>
+            <div class="tm-panel-right">
+                <span class="tm-mono tm-dim" style="font-size: 10.5px;">
+                    owner <span style="color: var(--tm-violet);">{{.Job.Owner}}</span>
+                    · {{.Job.ProjectionDate}}
+                    {{if .Job.StartedAt}} · started {{formatTime (deref .Job.StartedAt)}}{{end}}
+                </span>
+                {{if .ProjectionAssumptions}}
+                <span class="tm-mono tm-dim" style="font-size: 10px; display: block; margin-top: 2px;" title="{{.ProjectionAssumptions}}">
+                    behavior <span style="color: var(--tm-amber);">{{base .ProjectionAssumptions}}</span>
+                </span>
+                {{end}}
+            </div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-kpi-row">
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Progress</div>
+                    <div class="tm-kpi-val" id="hdr-progress-val">{{.Progress}}<span class="tm-kpi-unit">%</span></div>
+                    <div class="tm-kpi-sub">
+                        <div class="tm-progress" style="width: 100%;">
+                            <div class="tm-progress-fill{{if eq (string .Job.Status) "failed"}} tm-progress-err{{else if eq (string .Job.Status) "completed"}} tm-progress-done{{end}}" id="hdr-progress-bar" style="width: {{.Progress}}%;"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Policies</div>
+                    <div class="tm-kpi-val" id="hdr-policies">
+                        {{if .Job.PoliciesTotal}}
+                            {{.Job.PoliciesCompleted}}<span class="tm-kpi-unit"> / {{deref .Job.PoliciesTotal}}</span>
+                        {{else if .Job.SuccessfulPolicies}}
+                            {{deref .Job.SuccessfulPolicies}}
+                        {{else}}—{{end}}
+                    </div>
+                    <div class="tm-kpi-sub">
+                        {{if .Job.FailedPolicies}}
+                            {{$f := deref .Job.FailedPolicies}}
+                            {{if gt $f 0}}<span class="tm-neg">{{$f}} failed</span>{{else}}<span class="tm-pos">no failures</span>{{end}}
+                        {{else}}<span class="tm-faint">—</span>{{end}}
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Blocks</div>
+                    <div class="tm-kpi-val" id="hdr-blocks">
+                        {{if .Job.BlocksTotal}}
+                            {{.Job.BlocksCompleted}}<span class="tm-kpi-unit"> / {{deref .Job.BlocksTotal}}</span>
+                        {{else}}—{{end}}
+                    </div>
+                    <div class="tm-kpi-sub">{{if .Job.CurrentPhase}}{{deref .Job.CurrentPhase}}{{else}}<span class="tm-faint">—</span>{{end}}</div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Elapsed</div>
+                    <div class="tm-kpi-val" id="hdr-elapsed">
+                        {{if .Job.ElapsedMs}}{{formatMs (deref .Job.ElapsedMs)}}{{else}}<span class="tm-faint">—</span>{{end}}
+                    </div>
+                    <div class="tm-kpi-sub">
+                        {{if .Job.StartedAt}}since {{formatTime (deref .Job.StartedAt)}}{{else if .Job.CreatedAt}}queued {{formatTime .Job.CreatedAt}}{{end}}
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Worker</div>
+                    <div class="tm-kpi-val" style="font-size: 13px;">
+                        {{if .Worker}}
+                            <span class="tm-mono tm-cyan">{{.Worker.Name}}</span>
+                        {{else}}
+                            <span class="tm-faint">unassigned</span>
+                        {{end}}
+                    </div>
+                    <div class="tm-kpi-sub">
+                        {{if .Worker}}
+                            {{if .Worker.Hostname}}{{deref .Worker.Hostname}}{{end}}
+                            {{if .Worker.Arch}} · {{if .Worker.OS}}{{deref .Worker.OS}}/{{end}}{{deref .Worker.Arch}}{{end}}
+                        {{end}}
+                    </div>
+                </div>
+                <div class="tm-kpi" style="border-right: none; align-items: flex-end; justify-content: center;">
+                    <div style="display: flex; gap: 6px; align-items: center;">
+                        {{if .IsActive}}
+                            <button class="tm-btn tm-btn-danger"
+                                    id="cancel-button"
+                                    hx-post="/api/jobs/{{.Job.ID}}/cancel"
+                                    hx-confirm="Cancel this run?">Kill</button>
+                        {{else}}
+                            <button class="tm-btn"
+                                    hx-post="/api/jobs/{{.Job.ID}}/resubmit"
+                                    hx-confirm="Resubmit this job with the same parameters?">Resubmit</button>
+                        {{end}}
+                        <a class="tm-btn" href="/runs">All Runs</a>
+                        {{if .Job.RunID}}<a class="tm-btn" href="/runs/{{deref .Job.RunID}}/assurance">Assurance</a>{{end}}
+                    </div>
+                    {{if not .IsActive}}
+                    <div style="display: flex; gap: 8px; align-items: center; margin-top: 6px; font-family: var(--tm-mono); font-size: 10.5px;">
+                        <label style="display: inline-flex; align-items: center; gap: 4px; cursor: pointer; color: var(--tm-ink-dim);" title="Preserved jobs are excluded from automatic pruning by rips-prune">
+                            <input type="checkbox"
+                                   id="preserve-checkbox"
+                                   {{if .Job.PreserveResults}}checked{{end}}
+                                   onchange="window.toggleJobPreserve('{{.Job.ID}}', this);"
+                                   style="margin: 0;">
+                            <span class="small-caps">Preserve</span>
+                        </label>
+                        <button class="tm-btn tm-btn-danger"
+                                style="padding: 2px 8px; font-size: 10px;"
+                                hx-post="/api/jobs/{{.Job.ID}}/delete"
+                                hx-confirm="Permanently delete this run's results from ClickHouse, Postgres, and the output directory? This cannot be undone."
+                                hx-swap="none">Delete results</button>
+                    </div>
+                    {{if and (eq (string .Job.Status) "completed") .Job.RunID}}
+                    <form method="post" action="/runs/{{deref .Job.RunID}}/replay-trace" style="display: flex; gap: 4px; align-items: center; margin-top: 6px;">
+                        <input type="text" name="policy_id" placeholder="Policy ID" required style="width: 78px; padding: 2px 6px; font-size: 10px; font-family: var(--tm-mono);">
+                        <button type="submit" class="tm-btn" style="padding: 2px 8px; font-size: 10px;">Trace this policy</button>
+                    </form>
+                    {{end}}
+                    {{end}}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Valuation assurance, control ratios & diagnostic rollup (#631 CTL, #632 QLT) ── -->
+    {{if or .Job.ControlCatalogVersion .Job.ResultQuality .Job.PublicationStatus .Job.AssuranceReason .Job.PublicationEvidenceUnavailable .Job.ControlSummary .Job.DiagnosticRollup .Job.ControlAttempts}}
+    <div class="tm-panel" style="margin-bottom: 10px;" id="assurance-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">VALUATION ASSURANCE &amp; CONTROLS <span class="tm-code">CTL</span></div>
+            <div class="tm-panel-right">
+                {{if .Job.ControlCatalogVersion}}<span class="tm-mono tm-dim" style="font-size: 10.5px;">catalog <span class="tm-cyan">{{deref .Job.ControlCatalogVersion}}</span></span>{{end}}
+                {{if .Job.AggregationStatus}}<span class="tm-mono tm-dim" style="font-size: 10.5px; margin-left: 10px;">ledger ETL <span class="{{if eq (deref .Job.AggregationStatus) "completed"}}tm-pos{{else if or (eq (deref .Job.AggregationStatus) "blocked_incomplete") (eq (deref .Job.AggregationStatus) "blocked_research") (eq (deref .Job.AggregationStatus) "failed")}}tm-neg{{else}}tm-amber{{end}}">{{deref .Job.AggregationStatus}}</span></span>{{end}}
+            </div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-kpi-row">
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Execution · Quality · Publication</div>
+                    <div class="tm-kpi-val" style="font-size: 12px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center;">
+                        <span class="tm-tag tm-tag-{{if eq (string .Job.Status) "running"}}cyan{{else if eq (string .Job.Status) "completed"}}pos{{else if eq (string .Job.Status) "failed"}}red{{else if eq (string .Job.Status) "queued"}}amber{{else}}slate{{end}}">exec: {{.Job.Status}}</span>
+                        {{if .Job.ResultQuality}}<span class="tm-tag tm-tag-{{resultQualityTone (deref .Job.ResultQuality)}}">quality: {{deref .Job.ResultQuality}}</span>{{end}}
+                        {{if .Job.PublicationEvidenceUnavailable}}<span class="tm-tag tm-tag-slate">legacy job: publication evidence unavailable</span>{{else if .Job.PublicationStatus}}<span class="tm-tag tm-tag-{{publicationStatusTone (deref .Job.PublicationStatus)}}">pub: {{deref .Job.PublicationStatus}}</span>{{end}}
+                    </div>
+                    {{if .Job.AssuranceReason}}<div class="tm-kpi-sub tm-mono" id="assurance-reason" style="margin-top: 4px; color: var(--tm-amber);">{{deref .Job.AssuranceReason}}</div>{{else}}<div class="tm-kpi-sub tm-mono" id="assurance-reason" style="display: none; margin-top: 4px; color: var(--tm-amber);"></div>{{end}}
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Affected Policy-Scenario Pairs</div>
+                    <div class="tm-kpi-val">{{if .Job.FailedPolicies}}{{$fp := deref .Job.FailedPolicies}}<span class="{{if gt $fp 0}}tm-neg{{else}}tm-pos{{end}}">{{$fp}}</span><span class="tm-kpi-unit"> failed</span>{{else}}—{{end}}</div>
+                    <div class="tm-kpi-sub">{{if .Job.SuccessfulPolicies}}{{deref .Job.SuccessfulPolicies}} succeeded{{else}}distinct (policy, scenario) pairs{{end}}</div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Diagnostic Event Counts</div>
+                    <div class="tm-kpi-val" style="font-size: 13px;">{{if .Job.DiagnosticRollup}}<span class="{{if gt .Job.DiagnosticRollup.ErrorCount 0}}tm-neg{{else}}tm-pos{{end}}">{{.Job.DiagnosticRollup.ErrorCount}} err</span> · <span class="{{if gt .Job.DiagnosticRollup.CriticalCount 0}}tm-neg{{else}}tm-dim{{end}}">{{.Job.DiagnosticRollup.CriticalCount}} crit</span> · <span class="{{if gt .Job.DiagnosticRollup.WarningCount 0}}tm-amber{{else}}tm-dim{{end}}">{{.Job.DiagnosticRollup.WarningCount}} warn</span>{{else}}<span class="tm-faint">—</span>{{end}}</div>
+                    <div class="tm-kpi-sub">raw events tracked separately from pairs</div>
+                </div>
+                <div class="tm-kpi" style="border-right: none;">
+                    <div class="tm-kpi-label">Control Catalog Ratios</div>
+                    <div class="tm-kpi-val" style="font-size: 13px;">{{if .Job.ControlSummary}}<span>{{.Job.ControlSummary.PassedCount}}/{{.Job.ControlSummary.TotalDue}} ({{pctRatio .Job.ControlSummary.PassedOfTotalRatio}})</span>{{else}}<span class="tm-faint">—</span>{{end}}</div>
+                    <div class="tm-kpi-sub">{{if .Job.ControlSummary}}executed {{.Job.ControlSummary.ExecutedApplicableCount}}/{{.Job.ControlSummary.ApplicableCount}} applicable ({{pctRatio .Job.ControlSummary.ExecutedOfApplicableRatio}}){{else}}pending evaluation{{end}}</div>
+                </div>
+            </div>
+            {{if .DiagnosticCategories}}
+            <div style="border-top: 1px solid var(--tm-rule); padding: 8px 12px;">
+                <div class="small-caps" style="color: var(--tm-ink-dim); margin-bottom: 6px;">Diagnostic Rollup by Category</div>
+                <table class="tm-table">
+                    <thead><tr><th>Category</th><th class="tm-num">Affected Pairs</th><th class="tm-num">Errors</th><th class="tm-num">Critical</th><th class="tm-num">Warnings</th><th>First Example</th></tr></thead>
+                    <tbody>{{range .DiagnosticCategories}}<tr><td class="tm-mono">{{.Category}}</td><td class="tm-num tm-mono">{{.AffectedPairs}}</td><td class="tm-num tm-mono{{if gt .ErrorCount 0}} tm-neg{{end}}">{{.ErrorCount}}</td><td class="tm-num tm-mono{{if gt .CriticalCount 0}} tm-neg{{end}}">{{.CriticalCount}}</td><td class="tm-num tm-mono{{if gt .WarningCount 0}} tm-amber{{end}}">{{.WarningCount}}</td><td class="tm-mono tm-dim" style="font-size: 10.5px;">{{if .FirstExample}}{{truncate .FirstExample 140}}{{else}}—{{end}}</td></tr>{{end}}</tbody>
+                </table>
+            </div>
+            {{end}}
+            {{if .NonPassingControls}}
+            <div style="border-top: 1px solid var(--tm-rule); padding: 8px 12px;">
+                <div class="small-caps" style="color: var(--tm-ink-dim); margin-bottom: 6px;">Control Exceptions &amp; Warnings</div>
+                <table class="tm-table">
+                    <thead><tr><th>Control</th><th>Severity</th><th>Outcome</th><th>Reason</th></tr></thead>
+                    <tbody>{{range .NonPassingControls}}<tr><td class="tm-mono">{{.ControlID}}</td><td class="tm-mono">{{.Severity}}</td><td><span class="tm-tag tm-tag-{{if eq .Outcome.State "warning"}}amber{{else}}red{{end}}">{{.Outcome.State}}</span></td><td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.Outcome.Reason}}</td></tr>{{end}}</tbody>
+                </table>
+            </div>
+            {{end}}
+            {{if gt (len .Job.ControlAttempts) 1}}
+            <div style="border-top: 1px solid var(--tm-rule); padding: 8px 12px;">
+                <div class="small-caps" style="color: var(--tm-ink-dim); margin-bottom: 6px;">Immutable Attempt History ({{len .Job.ControlAttempts}} attempts)</div>
+                <table class="tm-table">
+                    <thead><tr><th>Attempt</th><th>Catalog Version</th><th>Result Quality</th><th>Publication Status</th><th>Recorded At</th></tr></thead>
+                    <tbody>{{range .Job.ControlAttempts}}<tr><td class="tm-mono">#{{.AttemptID}}</td><td class="tm-mono">{{.ControlCatalogVersion}}</td><td><span class="tm-tag tm-tag-{{resultQualityTone .ResultQuality}}">{{.ResultQuality}}</span></td><td><span class="tm-tag tm-tag-{{publicationStatusTone .PublicationStatus}}">{{.PublicationStatus}}</span></td><td class="tm-mono tm-dim" style="font-size: 10.5px;">{{formatTime .RecordedAt}}</td></tr>{{end}}</tbody>
+                </table>
+            </div>
+            {{end}}
+        </div>
+    </div>
+    {{end}}
+
+    <!-- ── Stored config reproducibility warning (#630 CFG-02) ── -->
+    {{if .IrreproducibleSettings}}
+    <div class="tm-panel" style="margin-bottom: 10px; border-color: rgba(245, 165, 36, 0.45);">
+        <div class="tm-panel-head" style="background: rgba(245, 165, 36, 0.08);">
+            <div class="tm-panel-title" style="color: var(--tm-amber);">STORED CONFIG CANNOT BE REPRODUCED AS-IS <span class="tm-code" style="color: var(--tm-amber); border-color: rgba(245,165,36,0.45); background: rgba(245,165,36,0.10);">CFG</span></div>
+        </div>
+        <div class="tm-panel-body" style="font-size: 12px;">
+            <ul style="margin: 0; padding-left: 18px;">
+                {{range .IrreproducibleSettings}}
+                <li class="tm-mono">{{.}}</li>
+                {{end}}
+            </ul>
+        </div>
+    </div>
+    {{end}}
+
+    <!-- ── Error surface · priority-ladder engine error ─────── -->
+    {{if eq (string .Job.Status) "failed"}}
+    <div class="tm-panel" style="margin-bottom: 10px; border-color: rgba(255, 77, 90, 0.35);">
+        <div class="tm-panel-head" style="background: rgba(255, 77, 90, 0.06);">
+            <div class="tm-panel-title" style="color: var(--tm-neg);">ENGINE ERROR <span class="tm-code" style="color: var(--tm-neg); border-color: rgba(255,77,90,0.35); background: rgba(255,77,90,0.08);">ERR</span></div>
+            <div class="tm-panel-right"><span class="tm-mono">exit non-zero</span></div>
+        </div>
+        <div class="tm-panel-body">
+            {{if .Job.ErrorMessage}}<pre class="error-detail">{{deref .Job.ErrorMessage}}</pre>
+            {{else}}<span class="tm-faint">No error message captured.</span>{{end}}
+            {{if .Job.RunID}}<div style="margin-top: 0.5rem;"><a href="/errors/runs?run_id={{.Job.RunID}}" class="tm-link">View error history</a></div>{{end}}
+        </div>
+    </div>
+    {{end}}
+
+    <!-- ── Row 1 · Live Machine (left) + Notable Events (right, spans 2 rows) ── -->
+    <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px;">
+
+        <!-- Live Machine Sample -->
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">LIVE MACHINE <span class="tm-code">LMC</span></div>
+                <div class="tm-panel-right">
+                    {{if .Worker}}<span class="tm-mono tm-cyan">{{.Worker.Name}}</span>{{else}}<span class="tm-faint">unassigned</span>{{end}}
+                </div>
+            </div>
+            <div class="tm-panel-body">
+                {{if .Worker}}
+                <div style="display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px;">
+                    <span class="tm-tag tm-tag-violet">WORKER</span>
+                    {{if .IsActive}}
+                        <span class="tm-dim" style="font-size: 11px;">working on</span>
+                        <span class="tm-mono" style="color: var(--tm-ink-2);" id="phase-text-inline">{{if .Job.CurrentPhase}}{{deref .Job.CurrentPhase}}{{else}}—{{end}}</span>
+                    {{else}}
+                        <span class="tm-dim" style="font-size: 11px;">ran this job</span>
+                        <span class="tm-mono tm-dim" id="phase-text-inline">— {{.Job.Status}}</span>
+                    {{end}}
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px;">
+                    <div style="padding: 6px 8px; border: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                        <div class="small-caps">Load</div>
+                        <div class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2);">{{.Worker.ActiveJobs}}<span class="tm-dim"> / {{.Worker.Capacity}}</span></div>
+                    </div>
+                    <div style="padding: 6px 8px; border: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                        <div class="small-caps">Ping</div>
+                        <div class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2);">{{heartbeatAge .Worker.HeartbeatAt}}</div>
+                    </div>
+                    <div style="padding: 6px 8px; border: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                        <div class="small-caps">GPU</div>
+                        <div class="tm-mono" style="font-size: 11.5px; color: {{if .Worker.GpuInfo}}var(--tm-violet){{else}}var(--tm-ink-faint){{end}};">
+                            {{if .Worker.GpuInfo}}{{deref .Worker.GpuInfo}}{{else}}—{{end}}
+                        </div>
+                    </div>
+                </div>
+                <!-- Month timeline cursor -->
+                <div>
+                    <div style="display: flex; justify-content: space-between; font-family: var(--tm-mono); font-size: 9.5px; color: var(--tm-ink-faint); margin-bottom: 4px;">
+                        <span>start</span>
+                        <span>progress = {{.Progress}}%</span>
+                        <span>end</span>
+                    </div>
+                    <div style="position: relative; height: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--tm-rule);">
+                        <div id="machine-progress-fill" style="position: absolute; left: 0; top: 0; bottom: 0; width: {{.Progress}}%; background: linear-gradient(90deg, var(--tm-cyan), var(--tm-violet));"></div>
+                        <div id="machine-progress-cursor" style="position: absolute; left: {{.Progress}}%; top: -2px; bottom: -2px; width: 2px; background: var(--tm-lime); box-shadow: 0 0 8px var(--tm-lime);"></div>
+                    </div>
+                </div>
+                <div style="margin-top: 10px; display: flex; gap: 14px; font-family: var(--tm-mono); font-size: 10.5px; color: var(--tm-ink-dim);">
+                    <span><span class="tm-faint">status </span><span class="tm-mono" style="color: var(--tm-pos);">{{.Worker.Status}}</span></span>
+                    <span><span class="tm-faint">registered </span>{{formatTime .Worker.RegisteredAt}}</span>
+                    {{if .Worker.Version}}<span><span class="tm-faint">v </span>{{deref .Worker.Version}}</span>{{end}}
+                </div>
+                {{else}}
+                <div style="padding: 20px 4px; text-align: center; color: var(--tm-ink-dim);">
+                    <div class="small-caps">not yet assigned</div>
+                    <div style="margin-top: 6px; font-size: 11px;">Worker will appear here once the job is claimed.</div>
+                </div>
+                {{end}}
+            </div>
+        </div>
+
+        <!-- Notable Events -->
+        <div class="tm-panel" style="grid-row: span 2;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">NOTABLE EVENTS <span class="tm-code">ATT</span></div>
+                <div class="tm-panel-right">
+                    {{if .IsActive}}<span class="tm-dot tm-dot-cyan tm-dot-pulse"></span>live{{else}}<span class="tm-faint">summary</span>{{end}}
+                </div>
+            </div>
+            <div class="tm-panel-body tm-flush" id="notable-events-body">
+                {{if .RunEvents}}
+                {{range .RunEvents}}
+                <div class="tm-log-row" style="grid-template-columns: 130px 44px 60px 1fr;">
+                    <span class="tm-log-t">{{formatTime .When}}</span>
+                    <span class="tm-log-lvl tm-log-lvl-{{.Level}}">
+                        {{if eq .Level "error"}}ERR{{else if eq .Level "warn"}}WRN{{else}}INF{{end}}
+                    </span>
+                    <span class="tm-log-src">{{.Cat}}</span>
+                    <span class="tm-log-msg">{{.Msg}}</span>
+                </div>
+                {{end}}
+                {{else}}
+                <div style="padding: 24px 16px; text-align: center; color: var(--tm-ink-dim); font-size: 11px;">
+                    <span class="small-caps">no events recorded</span>
+                </div>
+                {{end}}
+                <!-- Live SSE appends go above this sentinel -->
+                <div id="notable-events-sentinel"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Row 3 · Live charts (if active) + Balance placeholder ─ -->
+    <div style="display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px;">
+
+        <!-- Live charts appear when SSE block_month_result events arrive -->
+        <div class="tm-panel" id="live-charts-card" style="{{if not .IsActive}}display: none;{{end}}">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">LIVE CHARTS <span class="tm-code">CHT</span></div>
+                <div class="tm-panel-right"><span id="live-month" class="tm-faint"></span></div>
+            </div>
+            <div class="tm-panel-body">
+                <div style="display: grid; grid-template-columns: 1fr; gap: 12px;">
+                    <div>
+                        <div class="small-caps" style="margin-bottom: 4px;">Account Value &amp; Policy Count</div>
+                        <div id="live-chart-av" style="height: 180px;"></div>
+                    </div>
+                    <div>
+                        <div class="small-caps" style="margin-bottom: 4px;">Net Cash Flow</div>
+                        <div id="live-chart-cf" style="height: 180px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Balance Check placeholder — deferred until balance storage lands -->
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">BALANCE CHECKS <span class="tm-code">BAL</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">deferred</span></div>
+            </div>
+            <div class="tm-panel-body" style="color: var(--tm-ink-dim); text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 160px;">
+                <div class="small-caps" style="margin-bottom: 6px;">Last-N balance residuals</div>
+                <div style="font-size: 11px; max-width: 280px;">Per-basis residual snapshots aren't persisted yet. Once balance-check history lands this panel lists the most recent checks with tolerance comparisons.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Parent / Sensitivity / Children / Tornado preserved below ── -->
+
+    {{if .Parent}}
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">PARENT RUN <span class="tm-code">PAR</span></div>
+        </div>
+        <div class="tm-panel-body">
+            <p class="tm-dim" style="margin: 0;">This job is a DIRSA sensitivity child of
+                <a href="/jobs/{{.Parent.ID}}">{{if .Parent.RunName}}{{deref .Parent.RunName}}{{else}}{{.Parent.ID}}{{end}}</a>.
+            </p>
+        </div>
+    </div>
+    {{end}}
+
+    {{if .CanRunSensitivity}}
+    <div class="tm-panel" style="margin-bottom: 10px;" id="sensitivity-card">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">DIRSA SENSITIVITY <span class="tm-code">SEN</span></div>
+        </div>
+        <div class="tm-panel-body">
+            <p class="tm-dim" style="margin: 0 0 10px; font-size: 11.5px;">Fork this baseline into one or more sensitivity children. Each shock becomes its own child run that reuses this job's contracts, products, assumptions, holdings, and credit spreads with the rate shock layered onto every AIRG scenario path.</p>
+            <form hx-post="/api/jobs/{{.Job.ID}}/sensitivities"
+                  hx-target="#sensitivity-result"
+                  hx-swap="innerHTML"
+                  hx-encoding="application/x-www-form-urlencoded">
+                <div class="form-group">
+                    <label>Shocks <span class="tm-faint" style="text-transform: none; letter-spacing: 0;">— select one or more</span></label>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 4px 16px; margin-top: 6px;">
+                        {{range .DirsaShockCatalog}}
+                        <label style="font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--tm-ink); font-size: 11.5px; font-family: var(--tm-sans);">
+                            <input type="checkbox" name="shock_ids" value="{{.ID}}"> {{.Label}}
+                        </label>
+                        {{end}}
+                    </div>
+                </div>
+                <div style="margin-top: 14px;">
+                    <button type="submit" class="tm-btn tm-btn-primary">Run Sensitivities</button>
+                </div>
+            </form>
+            <div id="sensitivity-result" style="margin-top: 10px;"></div>
+        </div>
+    </div>
+    {{else if and (eq (string .Job.Status) "completed") (not .Parent) (ne .JobType "scenario")}}
+    <div class="tm-panel" style="margin-bottom: 10px; opacity: 0.7;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">DIRSA SENSITIVITY <span class="tm-code">SEN</span></div>
+            <div class="tm-panel-right"><span class="tm-faint">unavailable</span></div>
+        </div>
+        <div class="tm-panel-body">
+            <p class="tm-dim" style="margin: 0;"><em>DIRSA sensitivities require a scenario-type baseline.</em> Single-projection runs use a flat credited rate with no yield curve structure to shock — start a scenario run first, then return here to layer sensitivities on top.</p>
+        </div>
+    </div>
+    {{end}}
+
+    {{if .Children}}
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">SENSITIVITY CHILDREN <span class="tm-code">CHL</span></div>
+            <div class="tm-panel-right"><span class="tm-faint">{{len .Children}} forked</span></div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <table class="tm-table">
+                <thead>
+                    <tr>
+                        <th>Status</th>
+                        <th>Run Name</th>
+                        <th class="tm-num">Successful</th>
+                        <th class="tm-num">Elapsed</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .Children}}
+                    <tr>
+                        <td><span class="tm-tag tm-tag-{{if eq (string .Status) "running"}}cyan{{else if eq (string .Status) "completed"}}pos{{else if eq (string .Status) "failed"}}red{{else}}slate{{end}}">{{.Status}}</span></td>
+                        <td><a href="/jobs/{{.ID}}">{{if .RunName}}{{deref .RunName}}{{else}}{{.ID}}{{end}}</a></td>
+                        <td class="tm-num">{{if .SuccessfulPolicies}}{{deref .SuccessfulPolicies}}{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                        <td class="tm-num">{{if .ElapsedMs}}{{formatMs (deref .ElapsedMs)}}{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                        <td class="tm-dim tm-mono">{{formatTime .CreatedAt}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {{end}}
+
+    {{if .Tornado}}
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">SENSITIVITY TORNADO <span class="tm-code">TRN</span></div>
+            <div class="tm-panel-right"><span class="tm-faint">Δ vs baseline · sorted by |Δ AV|</span></div>
+        </div>
+        <div class="tm-panel-body">
+            <p class="tm-dim" style="margin: 0 0 10px; font-size: 11.5px;">Each bar is the change in the metric from the baseline when the named shock is applied. Positive bars (cyan) mean the shock raised the metric; negative bars (green) mean it fell. Rows are sorted by absolute magnitude of the Account Value delta.</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px;">
+                <div>
+                    <div class="small-caps">Final Account Value (Δ)</div>
+                    <div class="tm-dim" id="tornado-av-baseline" style="font-size: 10px; margin-bottom: 4px;">&nbsp;</div>
+                    <div style="position: relative; height: {{.Tornado.Height}}px;"><canvas id="tornado-av"></canvas></div>
+                </div>
+                <div>
+                    <div class="small-caps">Final Policy Count (Δ)</div>
+                    <div class="tm-dim" id="tornado-pc-baseline" style="font-size: 10px; margin-bottom: 4px;">&nbsp;</div>
+                    <div style="position: relative; height: {{.Tornado.Height}}px;"><canvas id="tornado-pc"></canvas></div>
+                </div>
+            </div>
+            <div style="margin-top: 14px;">
+                <div class="small-caps">Total Net Cash Flow (Δ)</div>
+                <div class="tm-dim" id="tornado-cf-baseline" style="font-size: 10px; margin-bottom: 4px;">&nbsp;</div>
+                <div style="position: relative; height: {{.Tornado.Height}}px;"><canvas id="tornado-cf"></canvas></div>
+            </div>
+        </div>
+    </div>
+    {{end}}
+
+</div>
+
+<!-- Preserve-toggle handler. POSTs JSON to /api/jobs/{id}/preserve;
+     reverts the checkbox if the request fails so the UI doesn't drift
+     out of sync with the DB. Defined unconditionally because the
+     checkbox is only rendered for terminal jobs but the surrounding
+     SSE script is gated on IsActive. -->
+<script>
+window.toggleJobPreserve = function(jobID, checkbox) {
+    var preserve = checkbox.checked;
+    fetch('/api/jobs/' + jobID + '/preserve', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({preserve: preserve}),
+    }).then(function(r) {
+        if (!r.ok) {
+            checkbox.checked = !preserve;
+            return r.text().then(function(msg) {
+                alert('Failed to update preserve flag: ' + msg);
+            });
+        }
+    }).catch(function(err) {
+        checkbox.checked = !preserve;
+        alert('Failed to update preserve flag: ' + err);
+    });
+};
+</script>
+
+<!-- ── SSE wiring ────────────────────────────────────────────
+     Live progress updates for running jobs. Same event contract as
+     the pre-terminal-theme template (phase, block_progress,
+     run_completed, failed, cancelled, block_month_result). Target
+     IDs were renamed to match the terminal-styled layout but the
+     event handling logic is unchanged. -->
+{{if .IsActive}}
+<script>
+(function() {
+    var es = new EventSource('/api/jobs/{{.Job.ID}}/events');
+    var finished = false;
+
+    function hideCancel() {
+        var b = document.getElementById('cancel-button');
+        if (b) b.style.display = 'none';
+    }
+
+    function setStatus(s, tone) {
+        var el = document.getElementById('status-badge');
+        if (!el) return;
+        el.className = 'tm-tag tm-tag-' + tone;
+        el.textContent = s;
+    }
+
+    function setAssuranceBadges(rq, ps, reason) {
+        var qEl = document.getElementById('quality-badge');
+        if (qEl && rq) {
+            var qTone = rq === 'completed' ? 'pos' : rq === 'completed_with_warnings' ? 'amber' : 'red';
+            qEl.className = 'tm-tag tm-tag-' + qTone;
+            qEl.textContent = 'quality: ' + rq;
+            qEl.style.display = '';
+        }
+        var pEl = document.getElementById('publication-badge');
+        if (pEl && ps) {
+            var pTone = ps === 'eligible' ? 'pos' : ps === 'eligible_with_disclosures' ? 'amber' : ps === 'research_only' ? 'violet' : 'red';
+            pEl.className = 'tm-tag tm-tag-' + pTone;
+            pEl.textContent = 'pub: ' + ps;
+            pEl.style.display = '';
+        }
+        var rEl = document.getElementById('assurance-reason');
+        if (rEl && reason) {
+            rEl.textContent = reason;
+            rEl.style.display = '';
+        }
+    }
+
+    function setProgress(pct) {
+        var bar = document.getElementById('hdr-progress-bar');
+        var val = document.getElementById('hdr-progress-val');
+        var mpf = document.getElementById('machine-progress-fill');
+        var mpc = document.getElementById('machine-progress-cursor');
+        pct = Math.max(0, Math.min(100, Math.round(pct)));
+        if (bar) bar.style.width = pct + '%';
+        if (val) val.innerHTML = pct + '<span class="tm-kpi-unit">%</span>';
+        if (mpf) mpf.style.width = pct + '%';
+        if (mpc) mpc.style.left = pct + '%';
+    }
+
+    function setRatioKPI(el, num, den) {
+        if (!el) return;
+        el.textContent = String(Number(num) || 0);
+        var unit = document.createElement('span');
+        unit.className = 'tm-kpi-unit';
+        unit.textContent = ' / ' + String(Number(den) || 0);
+        el.appendChild(unit);
+    }
+
+    function appendEvent(level, cat, msg) {
+        var body = document.getElementById('notable-events-body');
+        var sentinel = document.getElementById('notable-events-sentinel');
+        if (!body || !sentinel) return;
+        var safeLevel = level === 'error' ? 'error' : level === 'warn' ? 'warn' : 'info';
+        var row = document.createElement('div');
+        row.className = 'tm-log-row';
+        row.style.gridTemplateColumns = '130px 44px 60px 1fr';
+        var now = new Date();
+        var pad = function(n){return (n<10?'0':'')+n;};
+        var t = now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate())+' '+
+                pad(now.getHours())+':'+pad(now.getMinutes())+':'+pad(now.getSeconds());
+        var lvlText = safeLevel === 'error' ? 'ERR' : safeLevel === 'warn' ? 'WRN' : 'INF';
+
+        var tSpan = document.createElement('span');
+        tSpan.className = 'tm-log-t';
+        tSpan.textContent = t;
+
+        var lvlSpan = document.createElement('span');
+        lvlSpan.className = 'tm-log-lvl tm-log-lvl-' + safeLevel;
+        lvlSpan.textContent = lvlText;
+
+        var srcSpan = document.createElement('span');
+        srcSpan.className = 'tm-log-src';
+        srcSpan.textContent = String(cat || '');
+
+        var msgSpan = document.createElement('span');
+        msgSpan.className = 'tm-log-msg';
+        msgSpan.textContent = String(msg || '');
+
+        row.appendChild(tSpan);
+        row.appendChild(lvlSpan);
+        row.appendChild(srcSpan);
+        row.appendChild(msgSpan);
+        sentinel.parentNode.insertBefore(row, sentinel);
+    }
+
+    es.addEventListener('phase', function(e) {
+        try {
+            var d = JSON.parse(e.data);
+            var txt = d.message || d.phase || '';
+            var inline = document.getElementById('phase-text-inline');
+            if (inline) inline.textContent = txt;
+            appendEvent('info', 'PHASE', txt);
+        } catch(err) {
+            console.warn('SSE phase event parse error:', err);
+        }
+    });
+
+    es.addEventListener('run_started', function() {
+        appendEvent('info', 'RUN', 'Projection started');
+    });
+
+    es.addEventListener('block_progress', function(e) {
+        if (finished) return;
+        try {
+            var d = JSON.parse(e.data);
+            var pct = d.policies_total > 0
+                ? (d.policies_completed / d.policies_total * 100)
+                : 0;
+            setProgress(pct);
+            setRatioKPI(document.getElementById('hdr-policies'), d.policies_completed, d.policies_total);
+            setRatioKPI(document.getElementById('hdr-blocks'), d.blocks_completed, d.blocks_total);
+            if (d.elapsed_ms) {
+                var el = document.getElementById('hdr-elapsed');
+                if (el) el.textContent = (d.elapsed_ms / 1000).toFixed(1) + 's';
+            }
+            if (d.blocks_total && d.blocks_total !== totalBlocks) {
+                totalBlocks = d.blocks_total;
+                scheduleRender();
+            }
+        } catch(err) {
+            console.warn('SSE block_progress event parse error:', err);
+        }
+    });
+
+    es.addEventListener('completed', function(e) {
+        finished = true;
+        setStatus('completed', 'pos');
+        if (e && e.data) {
+            try {
+                var d = JSON.parse(e.data);
+                if (d) setAssuranceBadges(d.result_quality, d.publication_status, d.assurance_reason);
+            } catch(err) {
+                console.warn('SSE completed event parse error:', err);
+            }
+        }
+        setProgress(100);
+        hideCancel();
+        appendEvent('info', 'RUN', 'Run completed');
+        es.close();
+    });
+
+    es.addEventListener('run_completed', function(e) {
+        finished = true;
+        try {
+            var d = JSON.parse(e.data);
+            setStatus('completed', 'pos');
+            setAssuranceBadges(d.result_quality, d.publication_status);
+            setProgress(100);
+            if (d.total_policies) {
+                setRatioKPI(document.getElementById('hdr-policies'), d.successful_policies, d.total_policies);
+            }
+            if (d.blocks_processed) {
+                setRatioKPI(document.getElementById('hdr-blocks'), d.blocks_processed, d.blocks_processed);
+            }
+            if (d.elapsed_ms) {
+                var el = document.getElementById('hdr-elapsed');
+                if (el) el.textContent = (d.elapsed_ms / 1000).toFixed(1) + 's';
+            }
+            appendEvent('info', 'RUN', 'Run completed · ' + (d.successful_policies || 0) + ' policies');
+        } catch(err) {
+            console.warn('SSE run_completed event parse error:', err);
+        }
+        hideCancel();
+        es.close();
+    });
+
+    es.addEventListener('failed', function(e) {
+        finished = true;
+        var msg = 'Run failed';
+        if (e && e.data) {
+            try {
+                var d = JSON.parse(e.data);
+                if (d) {
+                    setAssuranceBadges(d.result_quality || 'failed', d.publication_status || 'blocked');
+                    if (d.error) {
+                        msg = 'Run failed: ' + d.error;
+                    }
+                }
+            } catch(err) {
+                console.warn('SSE failed event parse error:', err);
+            }
+        }
+        setStatus('failed', 'red');
+        appendEvent('error', 'RUN', msg);
+        hideCancel();
+        es.close();
+    });
+
+    es.addEventListener('cancelled', function() {
+        finished = true;
+        setStatus('cancelled', 'slate');
+        appendEvent('warn', 'RUN', 'Run cancelled');
+        hideCancel();
+        es.close();
+    });
+
+    // Live block-month results — feed the LIVE CHARTS card only.
+    // Per-block rows aggregate into a single per-month series for AV
+    // and net cash flow.
+    var liveMonth = document.getElementById('live-month');
+    var liveAgg = {};
+    var liveChartAV = null;
+    var liveChartCF = null;
+    var liveChartEl = document.getElementById('live-charts-card');
+    // Track each block's contribution per month so a re-emitted
+    // block_month_result for the same (block, month) replaces its
+    // previous contribution in the aggregate rather than double-counting.
+    var liveBlockAgg = {};
+    // Number of distinct blocks that have reported each month. The
+    // chart only plots a month once *every* block has reported for it
+    // — partial aggregates (some blocks ahead, others behind) produced
+    // a sawtooth where the policy count appeared to oscillate as
+    // blocks caught up to each other. With this gate, the line only
+    // fills in left-to-right and is monotone in its underlying shape.
+    var liveBlocksPerMonth = {};
+    // Total blocks expected per month. Seeded from the server-rendered
+    // template value (if known at page load) and updated from the
+    // first block_progress event seen on the SSE stream.
+    var totalBlocks = {{if .Job.BlocksTotal}}{{deref .Job.BlocksTotal}}{{else}}0{{end}};
+
+    function updateLiveCharts() {
+        // Only plot months where all blocks have reported. With
+        // totalBlocks unknown (no progress event seen yet) the gate
+        // is a no-op and we show whatever we have.
+        var months = Object.keys(liveAgg).map(Number).filter(function(m) {
+            return totalBlocks <= 0 || liveBlocksPerMonth[m] >= totalBlocks;
+        }).sort(function(a,b){return a-b;});
+        if (months.length < 2) return;
+        if (liveChartEl) liveChartEl.style.display = '';
+        var avVals = months.map(function(m){return liveAgg[m].total_account_value;});
+        var cfVals = months.map(function(m){return liveAgg[m].net_cash_flow;});
+        var pcVals = months.map(function(m){return liveAgg[m].policy_count;});
+        var avContainer = document.getElementById('live-chart-av');
+        var cfContainer = document.getElementById('live-chart-cf');
+        if (!liveChartAV && avContainer && typeof uPlot !== 'undefined') {
+            liveChartAV = new uPlot({
+                width: avContainer.offsetWidth, height: 180,
+                series: [
+                    {},
+                    { label: 'Account Value', stroke: window.RIPS_PALETTE.data[0], width: 2 },
+                    { label: 'Policies', stroke: window.RIPS_PALETTE.data[2], width: 2, scale: 'ct' }
+                ],
+                axes: [
+                    UPLOT_DARK.axis({ label: 'Month' }),
+                    UPLOT_DARK.axis({ values: function(u,v){return v.map(function(x){return (x/1e6).toFixed(1)+'M';});} }),
+                    UPLOT_DARK.axis({ side: 1, scale: 'ct', grid:{show:false} })
+                ],
+                scales: UPLOT_DARK.scales({ 'ct': { auto: true } })
+            }, [months, avVals, pcVals], avContainer);
+        } else if (liveChartAV) {
+            liveChartAV.setData([months, avVals, pcVals]);
+        }
+        if (!liveChartCF && cfContainer && typeof uPlot !== 'undefined') {
+            liveChartCF = new uPlot({
+                width: cfContainer.offsetWidth, height: 180,
+                series: [
+                    {},
+                    { label: 'Net Cash Flow', stroke: window.RIPS_PALETTE.data[3], width: 2 }
+                ],
+                axes: [
+                    UPLOT_DARK.axis({ label: 'Month' }),
+                    UPLOT_DARK.axis({ values: function(u,v){return v.map(function(x){return (x/1e3).toFixed(0)+'K';});} })
+                ],
+                scales: UPLOT_DARK.scales()
+            }, [months, cfVals], cfContainer);
+        } else if (liveChartCF) {
+            liveChartCF.setData([months, cfVals]);
+        }
+    }
+
+    // Event handler does only the cheap O(1) work — insert/replace the
+    // event in the per-block array and update the running aggregate
+    // INCREMENTALLY (was rebuild-from-scratch, which is O(N²) over the
+    // run and choked Chrome past ~5K events).
+    //
+    // The expensive parts (chart setData, DOM table rebuild) are
+    // throttled to one batch per animation frame: a stream of events
+    // arriving in the same 16ms tick coalesces into a single render.
+    var renderScheduled = false;
+    var maxMonth = -1;
+
+    function scheduleRender() {
+        if (renderScheduled) return;
+        renderScheduled = true;
+        requestAnimationFrame(function() {
+            renderScheduled = false;
+            updateLiveCharts();
+            if (liveMonth) liveMonth.textContent = 'month ' + maxMonth + ' · live';
+        });
+    }
+
+    es.addEventListener('block_month_result', function(e) {
+        try {
+            var d = JSON.parse(e.data);
+            if (!d.block_id || d.month === undefined) return;
+            var m = d.month;
+            var key = d.block_id + '|' + m;
+
+            if (!liveAgg[m]) liveAgg[m] = {total_account_value:0, net_cash_flow:0, policy_count:0};
+
+            // Replace this block's previous contribution if we've seen
+            // (block, month) before — same incremental shape as the
+            // earlier table-aware path, just keyed on (block, month)
+            // since we no longer keep the per-block history list.
+            var prev = liveBlockAgg[key];
+            if (prev) {
+                liveAgg[m].total_account_value -= (prev.total_account_value || 0);
+                liveAgg[m].net_cash_flow        -= (prev.net_cash_flow || 0);
+                liveAgg[m].policy_count         -= (prev.policy_count || 0);
+            } else {
+                // First time this block reports this month — count it
+                // toward the per-month coverage gate in updateLiveCharts.
+                liveBlocksPerMonth[m] = (liveBlocksPerMonth[m] || 0) + 1;
+            }
+            liveAgg[m].total_account_value += (d.total_account_value || 0);
+            liveAgg[m].net_cash_flow        += (d.net_cash_flow || 0);
+            liveAgg[m].policy_count         += (d.policy_count || 0);
+            liveBlockAgg[key] = d;
+
+            if (m > maxMonth) maxMonth = m;
+
+            scheduleRender();
+        } catch(err) {
+            console.warn('SSE block_month_result event parse error:', err);
+        }
+    });
+
+    es.onerror = function(e) {
+        if (finished) {
+            es.close();
+            return;
+        }
+        // Leave EventSource open so the browser's built-in reconnect handles
+        // transient network blips or server restarts.
+        console.warn('SSE connection interrupted; waiting for reconnect', e);
+    };
+})();
+</script>
+{{end}}
+
+<!-- ── Tornado charts — unchanged from the pre-terminal template ── -->
+{{if .Tornado}}
+<script>
+(function() {
+    if (typeof Chart === 'undefined') return;
+    var T = {{toJSON .Tornado}};
+    var P = window.RIPS_PALETTE;
+
+    var fmtM = function(v) {
+        if (v == null) return '';
+        var abs = Math.abs(v);
+        if (abs >= 1e9) return '$' + (v / 1e9).toFixed(2) + 'B';
+        if (abs >= 1e6) return '$' + (v / 1e6).toFixed(1) + 'M';
+        if (abs >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'K';
+        return '$' + v.toFixed(0);
+    };
+    var fmtN = function(v) { if (v == null) return ''; return Math.round(v).toLocaleString(); };
+
+    function barColors(deltas) {
+        return deltas.map(function(d) { return d >= 0 ? P.accent : P.success; });
+    }
+    function symmetricLimit(deltas, baseline) {
+        var maxDelta = 0;
+        deltas.forEach(function(d) { var a = Math.abs(d); if (a > maxDelta) maxDelta = a; });
+        var floor = Math.abs(baseline || 0) * 0.005;
+        var limit = Math.max(maxDelta, floor);
+        return limit * 1.08 || 1;
+    }
+    function makeTornado(canvasId, deltas, absValues, title, formatter, baseline) {
+        var ctx = document.getElementById(canvasId);
+        if (!ctx) return;
+        var limit = symmetricLimit(deltas, baseline);
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: T.bars.map(function(b) { return b.label; }),
+                datasets: [{
+                    label: title,
+                    data: deltas,
+                    backgroundColor: barColors(deltas),
+                    borderColor: barColors(deltas),
+                    borderWidth: 0,
+                    barThickness: 20,
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: { duration: 240 },
+                scales: {
+                    x: {
+                        min: -limit, max: limit,
+                        grid: {
+                            color: function(ctx) { return ctx.tick.value === 0 ? P.accentDim : P.rule; },
+                            lineWidth: function(ctx) { return ctx.tick.value === 0 ? 1.5 : 1; },
+                            drawBorder: false
+                        },
+                        ticks: { color: P.inkDim, callback: function(v) { return formatter(v); } }
+                    },
+                    y: { grid: { display: false }, ticks: { color: P.ink, autoSkip: false } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                var d = deltas[ctx.dataIndex];
+                                var abs = absValues[ctx.dataIndex];
+                                var sign = d >= 0 ? '+' : '';
+                                return [ sign + formatter(d) + ' vs baseline', 'child: ' + formatter(abs) ];
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    var avDeltas = T.bars.map(function(b){return b.delta_av;});
+    var avAbs    = T.bars.map(function(b){return b.child_val_av;});
+    var pcDeltas = T.bars.map(function(b){return b.delta_pc;});
+    var pcAbs    = T.bars.map(function(b){return b.child_val_pc;});
+    var cfDeltas = T.bars.map(function(b){return b.delta_cf;});
+    var cfAbs    = T.bars.map(function(b){return b.child_val_cf;});
+
+    makeTornado('tornado-av', avDeltas, avAbs, 'Final AV',      fmtM, T.baseline_av);
+    makeTornado('tornado-pc', pcDeltas, pcAbs, 'Policy Count',  fmtN, T.baseline_pc);
+    makeTornado('tornado-cf', cfDeltas, cfAbs, 'Net Cash Flow', fmtM, T.baseline_cf);
+
+    document.getElementById('tornado-av-baseline').textContent = 'Baseline: ' + fmtM(T.baseline_av);
+    document.getElementById('tornado-pc-baseline').textContent = 'Baseline: ' + fmtN(T.baseline_pc);
+    document.getElementById('tornado-cf-baseline').textContent = 'Baseline: ' + fmtM(T.baseline_cf);
+})();
+</script>
+{{end}}
+{{end}}

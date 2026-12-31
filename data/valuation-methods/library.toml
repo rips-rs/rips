@@ -1,0 +1,1179 @@
+# Valuation Method Library
+#
+# Named reserve-calculation methods (the *function*). Each entry bundles the
+# inner-loop reserve formula, premium treatment, projection basis (current vs
+# guaranteed charge/rate side), and floor rule. These are stable methodology
+# definitions — they do not vary by product or by issue cohort.
+#
+# Product TOMLs reference entries here by name:
+#
+#   [[valuation_bases]]
+#   name = "statutory"
+#   method = "stat_pv_paid_up_guaranteed_floored"
+#   assumption_set = "ul_standard"
+#
+# The three-file map for audit:
+#   1. Product TOML        → which method + which assumption set per basis
+#   2. Method Library      → the function (this file)
+#   3. Assumption TOML     → the data inputs (discount rate, mortality, etc.)
+#
+# Phase 9.8 — recipe-only entries:
+#   Pre-9.8 each entry carried four legacy fields (reserve_formula,
+#   premium_treatment, projection_basis, floor_at_zero) AND a recipe
+#   block, with parse-time consistency checks. Phase 9.8 promoted
+#   reserve_formula and projection_basis to the recipe top level
+#   (premium_treatment was already in valuation_premium and floor_at_zero
+#   was already in the floors stack), so library entries can now express
+#   their methodology purely in the [methods.recipe.*] blocks. Legacy
+#   fields are still readable for backward compat (with #[serde(default)]
+#   on ValuationMethodEntry.reserve_formula); shipping library entries
+#   below are recipe-only.
+#
+# Recipe requirement — `guaranteed_policy_premium` (2026-09-29):
+#   Reserves honour no-lapse guarantees. A recipe that projects from the
+#   valuation date with the cash-flow method (the VM-20 legs) MUST state
+#   the premium it projects for a policy whose product carries a no-lapse
+#   guarantee. A recipe missing it refuses to load:
+#     "keep_in_force" — each month, the least premium that keeps the
+#                       policy in force: the Minimum Monthly Premium while
+#                       the basic guarantee protects it, the enhanced
+#                       guarantee's funding gap while that is active, and
+#                       otherwise what keeps the cash value above zero.
+#                       Paid monthly, whatever the recipe's premium_mode.
+#     "gmp"           — the policy's GMP: solved once at issue under the
+#                       basis's OWN assumptions (under VM-20 there is one
+#                       statutory rule, so it is the VM-20 basis's GMP), at the
+#                       policy's own mode, and paid from the valuation date.
+#   A policy without a guarantee pays its planned premium either way.
+#   Pre-VM-20 CRVM needs no setting: it values on the GMP, and a
+#   GMP-funded policy cannot lapse.
+
+# ============================================================================
+# Phase 9.8 (recipe-only): legacy methodology entries
+# ============================================================================
+#
+# These three entries carry the same methodology shapes that the pre-9.8
+# library shipped (with the same names so product TOMLs continue to work
+# without changes), but expressed as pure recipe blocks. Each is a Phase
+# 0 identity recipe (slot-wise) — the engine takes the identity-bypass
+# fast path. The recipe's top-level reserve_formula and projection_basis
+# fields drive the engine's reserve_fn and projection-basis selection.
+
+# Statutory net premium method on the guaranteed side. Future premiums
+# are zeroed (paid-up) so the reserve is PV(benefits) only; floored at zero.
+[[methods]]
+name = "stat_pv_paid_up_guaranteed_floored"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "paid_up"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [{ kind = "zero" }]
+
+[methods.recipe.offsets]
+stack = []
+
+# Best-estimate / GAAP-style method on the current side. Premiums
+# continue as projected; no floor.
+[[methods]]
+name = "best_estimate_pv_continue_current"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "continue"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = []
+
+[methods.recipe.offsets]
+stack = []
+
+# Guaranteed-basis gross premium valuation: PV(benefits) - PV(premiums)
+# with guaranteed charges, guaranteed COI and the guaranteed credited rate,
+# valuation mortality, no lapse, planned premiums continuing; floored at
+# zero. Not a regulatory reserve. Until 2026-09-15 this entry was named
+# `nlg_pv_minus_av_guaranteed_floored` and also subtracted the account
+# value at the end of the projection; the name promised a secondary-
+# guarantee reserve (AG38 / VM-20) that this calculation is not, and the
+# subtraction had no source.
+[[methods]]
+name = "gpv_guaranteed_continue_premiums_floored"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "continue"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [{ kind = "zero" }]
+
+[methods.recipe.offsets]
+stack = []
+
+# ============================================================================
+# ul-model-reg-gmf: literal NAIC Model Reg 585 UL-CRVM (DEC-301..304).
+# ============================================================================
+#
+# The Model Reg GMP/GMF construct — the flexible-UL CRVM recipe. Four
+# slots are driven by ONE GMP-funded at-issue path ("gmp_track"):
+#
+#   - Slot 1: a single at-issue path funded by the solved guaranteed
+#     maturity premium (level modal premium, first payment at issue,
+#     endowing for the initial specified amount at latest maturity —
+#     solved at raw f64, no penny snap, no §7702 cap). No reprojected
+#     path: the GMF is state-independent.
+#   - Slot 2: Alpha/Beta solve against the same GMP-funded path (DEC-304
+#     — "reserves computed on the GMFs").
+#   - Slot 4: r = min(1, fund / GMF(v)) where GMF(v) is the track's
+#     per-contract EOM account value AT the valuation month (not the
+#     terminal read). GMF ≤ 0 is a hard dispatch error.
+#   - Slot 5: Model Reg deficiency gate — deficient when GMP < basic
+#     Beta (level monthly equivalents), independent of what the
+#     policyholder actually pays (DEC-303).
+#
+# The at-issue solve cache carries the GMP + GMF track, so at-valuation
+# firings need no denominator projection at all (T-320).
+#
+# It replaced `ul_crvm_basic`, retired 2026-09-29 (actuary). That recipe's
+# r-ratio denominator (`r_ratio_flex_ul`) was the last fund of an
+# actual-premium reprojection cut at the inner-loop horizon, not a maturity
+# fund: it went negative on a contract whose premium could not carry it to
+# maturity, and read a mid-life fund where the horizon bound.
+[[methods]]
+name = "ul_crvm_model_reg"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "gmp_track", anchor = { kind = "at_issue" }, funding = { kind = "gmp_solve" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "two_tier_alpha_beta"
+solve_against = "gmp_track"
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "r_ratio_gmf_track"
+gmf_path = "gmp_track"
+
+[methods.recipe.deficiency]
+kind = "alt_min_basis"
+assumption_set = "alt_min_1980_cso"
+gate_premium = "gmp"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "tabular_cost", factor = 0.04167 },
+]
+
+# No DPA offset on flexible-premium UL. The Deferred Premium Asset writes
+# down the unearned portion of a *known annual* premium — a fixed-premium
+# construct. UL has no contractual annual premium to defer, and the r-ratio
+# already reflects funding adequacy via current fund / GMF(v). A DPA would
+# double-count premium timing and can drag the reported reserve below cash
+# value. Enforced at load by ReserveRecipe::validate_flex_ul_offsets.
+[methods.recipe.offsets]
+stack = []
+
+# ============================================================================
+# Phase 9.6: Context-free UL-CRVM recipe (production-shipping baseline).
+# ============================================================================
+#
+# Real UL-CRVM Alpha/Beta methodology that needs none of the dispatcher's
+# optional context fields (no prescribed_assumptions, no alt_min_assumptions,
+# no scenario_registry). Designed so a product TOML can adopt recipe-driven
+# reserve dispatch immediately via Phase 9.6's engine wiring without
+# the engine knowing how to resolve regulatory-prescribed bases yet.
+#
+# Composition:
+#
+#   - Slot 1 (projections):       at_issue + reprojected (Phase 1) — the
+#                                 minimum dual-projection shape Alpha/Beta
+#                                 needs to solve and re-project per month
+#   - Slot 2 (valuation_premium): TwoTierAlphaBeta solving against at_issue
+#                                 (Phase 2 — the canonical CRVM solve)
+#   - Slot 3 (expense_allowance): UlCrvm1980 (Phase 2 — the regulatory
+#                                 expense allowance formula)
+#   - Slot 4 (adequacy_ratio):    Unity (fixed-premium UL — flexible UL
+#                                 should use ul_crvm_model_reg, which has
+#                                 the GMF-track r-ratio + alt-min)
+#   - Slot 5 (deficiency):        Disabled (no alt-min basis required —
+#                                 carriers seeking the alt-min overlay
+#                                 should use ul_crvm_model_reg, which needs
+#                                 alt_min_assumptions attached at dispatch)
+#   - Slot 6 (floors):            [Zero, CashSurrenderValue]
+#                                 (no TabularCost floor since that needs
+#                                 commutation lookups; can add later)
+#   - Slot 7 (offsets):           none (no DPA — inapplicable to flexible-
+#                                 premium UL; ul_crvm_model_reg carries none
+#                                 either, and the r-ratio-vs-DPA guard
+#                                 forbids adding one)
+#   - Slot 8 (aggregation):       Single (default — no scenario fan-out)
+#   - SET:                        Never (default)
+#   - Reported reserve:           SingleComputed (default)
+#
+# This recipe demonstrably produces a positive at-issue reserve (Alpha + E)
+# and obeys the at-v=12 zero-reserve invariant under guaranteed mortality
+# (the alpha-beta scheme's defining property). Production-grade reserves
+# beyond this baseline (alt-min via ul_crvm_model_reg; NPR/DR/SR via the vm20_*
+# entries, where a DPA offset is part of the VM-20 methodology) are available
+# once the engine threads the corresponding context per-run.
+[[methods]]
+name = "ul_crvm_no_deficiency"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "at_issue", anchor = { kind = "at_issue" }, funding = { kind = "hybrid_seed" } },
+    { name = "reprojected", anchor = { kind = "at_valuation" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "two_tier_alpha_beta"
+solve_against = "at_issue"
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+]
+
+# ============================================================================
+# VUL CARVM (no deficiency) — production-shipping baseline for VUL.
+# ============================================================================
+#
+# VUL inner-loop reserves use the same Alpha/Beta CRVM solve as fixed UL.
+# What's distinct about VUL is the credited-rate path (separate-account
+# returns rather than a declared credited rate); that's an assumption-
+# layer concern, not a recipe concern. The recipe content here mirrors
+# `ul_crvm_no_deficiency` deliberately — naming the entry `vul_carvm_*`
+# gives the audit trail a clear VUL-specific anchor and provides a
+# stable seam for future VUL-only refinements (e.g., a VUL-specific
+# expense-allowance variant when CARVM Section 10C precedent diverges
+# from the UL-CRVM formula).
+#
+# Composition:
+#
+#   - Slot 1 (projections):       at_issue + reprojected
+#   - Slot 2 (valuation_premium): TwoTierAlphaBeta solving against at_issue
+#   - Slot 3 (expense_allowance): UlCrvm1980
+#   - Slot 4 (adequacy_ratio):    Unity
+#   - Slot 5 (deficiency):        Disabled (no alt-min for VUL today)
+#   - Slot 6 (floors):            [Zero, CashSurrenderValue]
+#   - Slot 7 (offsets):           none
+#   - Slot 8 (aggregation):       Single
+#
+# Carriers seeking the alt-min overlay should fork this entry into a
+# `vul_carvm_with_alt_min` variant once VUL alt-min precedent is
+# finalized. (No DPA here either — VUL is flexible-premium, so the
+# Deferred Premium Asset's fixed-annual-premium write-down is
+# inapplicable, same rationale as ul_crvm_model_reg.)
+[[methods]]
+name = "vul_carvm_no_deficiency"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "at_issue", anchor = { kind = "at_issue" }, funding = { kind = "hybrid_seed" } },
+    { name = "reprojected", anchor = { kind = "at_valuation" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "two_tier_alpha_beta"
+solve_against = "at_issue"
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+]
+
+# ============================================================================
+# Phase 8: AG38 §7 (Segmented method) recipe.
+# ============================================================================
+#
+# AG38 §7 splits a UL policy with secondary guarantees into segments at
+# premium-pattern / face-change events, solves Alpha/Beta per segment, and
+# the AG38 §7 selector (`UnitarySegmentedSelector` adequacy slot) picks
+# `max(unitary, segmented)` per AG38's regulatory test.
+#
+# Phase 8 ships the recipe with `Manual` segment boundaries — the recipe
+# author declares the break months explicitly. Auto-detection from face-
+# change events is a future-phase refinement once `PolicyState` tracks the
+# underlying events. The `Manual { months = [13, 121] }` boundary rule
+# below is illustrative — real AG38 §7 boundaries depend on the specific
+# policy's premium pattern and face-change history.
+[[methods]]
+name = "ag38_section_7_segmented"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "at_issue", anchor = { kind = "at_issue" }, funding = { kind = "hybrid_seed" } },
+    { name = "reprojected", anchor = { kind = "at_valuation" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "segmented"
+solve_against = "at_issue"
+boundary_rule = { kind = "manual", months = [13, 121] }
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "unitary_segmented_selector"
+
+[methods.recipe.deficiency]
+kind = "alt_min_basis"
+assumption_set = "alt_min_1980_cso"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "tabular_cost", factor = 0.04167 },
+    { kind = "unitary" },
+]
+
+# No DPA offset, even though AG38 §7's specified-premium guarantee IS a
+# known annual schedule: a Deferred Premium Asset corrects annual-mean
+# tabular reserves that assume the full annual net premium arrives at the
+# start of the policy year. This engine's CRVM reserve recognizes
+# valuation premiums monthly-due (commutation::annuity_wl), so the
+# remaining current-year premiums are already future income inside
+# PV(premiums) — a DPA double-counts them. It also applied AFTER the
+# floor stack (writing post-floor NSL down by a full GROSS annual premium
+# at every anniversary month, capable of negative per-policy liabilities)
+# and deferred gross rather than valuation-net premium. Removed 2026-07
+# (numerical-hardening follow-up; decision `ag38-s7-no-dpa`).
+[methods.recipe.offsets]
+stack = []
+
+# ============================================================================
+# xxx-axxx (REQ-440, DEC-405): Regulation XXX segmented deficiency recipe.
+# ============================================================================
+#
+# The Model 830 per-segment deficiency construct on the flexible engine:
+# AG38-§7-shaped segmentation (per-segment Alpha/Beta, unitary/segmented
+# selector) with the deficiency slot testing the gate premium against
+# EACH segment's deficiency-basis beta and adding the PV-of-shortfall
+# (DEC-405 — actuary sign-off at T-482 before golden pins).
+#
+# ACTUARY-TUNED demo parameters (sign-off register items 4/5):
+#   - boundary_rule months [13, 121, 241] — ILLUSTRATIVE segment breaks
+#     (years 1 / 2-10 / 11-20 / 21+); real XXX segmentation derives
+#     breaks from premium-rate-ratio tests (auto-detection blocked on
+#     face_amount_changes — impl-070).
+#   - expense_allowance ul_crvm_1980 — PLACEHOLDER; XXX §6
+#     unitary/segmented allowances differ.
+# The deficiency basis "xxx_deficiency" era-routes through bundle
+# effective windows (DEC-407): 1980-CSO era (no X-factors) vs 2001-CSO
+# era ([mortality.x_factor] vector).
+[[methods]]
+name = "xxx_segmented_deficiency"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "at_issue", anchor = { kind = "at_issue" }, funding = { kind = "hybrid_seed" } },
+    { name = "reprojected", anchor = { kind = "at_valuation" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "segmented"
+solve_against = "at_issue"
+boundary_rule = { kind = "manual", months = [13, 121, 241] }
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "unitary_segmented_selector"
+
+[methods.recipe.deficiency]
+kind = "segmented_alt_min"
+assumption_set = "xxx_deficiency"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "tabular_cost", factor = 0.04167 },
+    { kind = "unitary" },
+]
+
+# No DPA — monthly-due commutation (ag38-s7-no-dpa; same rationale as
+# ag38_section_7_segmented above).
+[methods.recipe.offsets]
+stack = []
+
+# ============================================================================
+# xxx-axxx (DEC-402): AG38 §8D shadow-fund construct + Model Reg GMP gate.
+# ============================================================================
+#
+# The AG38 §8D recipe on the Model Reg GMP/GMF construct from
+# `ul_crvm_model_reg`. It replaced `ag38_section_8d_shadow_fund`, retired
+# with `r_ratio_flex_ul` on 2026-09-29. Composition:
+#
+#   - Slot 1 (projections):       gmp_track (at-issue, GMP-funded — serves
+#                                 the Alpha/Beta solve AND the GMF(v)
+#                                 adequacy lookup) + shadow_fund (at-event
+#                                 month 1, feeds the §8D floor). No
+#                                 reprojected path: the GMF is read off the
+#                                 GMP track.
+#   - Slot 2 (valuation_premium): TwoTierAlphaBeta against gmp_track
+#                                 (DEC-304: reserves computed on the GMFs)
+#   - Slot 4 (adequacy_ratio):    RRatioGmfTrack — r = min(1, fund/GMF(v))
+#   - Slot 5 (deficiency):        AltMinBasis with the Model Reg GMP gate
+#                                 (deficient iff GMP/12 < Beta monthly) —
+#                                 the alt-min recursion re-solves GMP_alt
+#                                 under the alt-min basis (REQ-304 lineage)
+#   - Slot 6 (floors):            the §8D stack incl. ShadowAccountFunded
+#
+# The GMP/GMF/Alpha-Beta ride the firing-invariant at-issue solve cache
+# (cacheable_at_issue_solve → "gmp_track"); the shadow path rebuilds per
+# firing because the floor reads it.
+[[methods]]
+name = "ag38_section_8d_model_reg"
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "gmp_track", anchor = { kind = "at_issue" }, funding = { kind = "gmp_solve" } },
+    { name = "shadow_fund", anchor = { kind = "at_event", policy_month = 1 } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "two_tier_alpha_beta"
+solve_against = "gmp_track"
+
+[methods.recipe.expense_allowance]
+kind = "ul_crvm_1980"
+
+[methods.recipe.adequacy_ratio]
+kind = "r_ratio_gmf_track"
+gmf_path = "gmp_track"
+
+[methods.recipe.deficiency]
+kind = "alt_min_basis"
+assumption_set = "alt_min_1980_cso"
+gate_premium = "gmp"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "tabular_cost", factor = 0.04167 },
+    { kind = "shadow_account_funded", shadow_path = "shadow_fund" },
+]
+
+# No DPA offset — same rationale as ul_crvm_model_reg (r-ratio adequacy),
+# enforced by validate_flex_ul_offsets.
+[methods.recipe.offsets]
+stack = []
+
+# ============================================================================
+# Phase 11: VM-20 Deterministic Reserve recipe.
+# ============================================================================
+#
+# The first VM-20 library recipe — demonstrates the framework reaching
+# principle-based reserving. Composition:
+#
+#   - Slot 1 (projections):       single reprojected path (Phase 12 will add
+#                                 scenario binding for SR; DR uses one
+#                                 deterministic prudent-estimate scenario)
+#   - Slot 2 (valuation_premium): CashFlowMethod with NAER discounting
+#   - Slot 3 (expense_allowance): None (VM-20 has no UL-CRVM-style expense allowance)
+#   - Slot 4 (adequacy_ratio):    Unity (VM-20 prudent-estimate handles conservatism)
+#   - Slot 5 (deficiency):        Disabled (VM-20 doesn't use deficiency overlays)
+#   - Slot 6 (floors):            [Zero, CSV, NetPremiumReserve(vm20_npr_2017_cso)]
+#   - Slot 7 (offsets):           none (no DPA — decision `vm20-no-dpa`)
+#   - Slot 8 (aggregation):       Single (DR is one scenario; SR aggregates with CTE)
+#
+# The NAER config is illustrative — production VM-20 uses portfolio-method
+# rates that depend on the carrier's actual asset mix. Carriers will
+# customize the gross_yield + charges to match their portfolio.
+#
+# Caller-side requirement: the dispatcher needs `prescribed_assumptions`
+# supplied via DispatcherInputs (parallel to alt_min_assumptions for AG38
+# deficiency). The carrier resolves the basis named "vm20_npr_2017_cso"
+# to a FlexibleAssumptions containing the prescribed mortality + interest
+# (per VM-20 §3 and the Valuation Manual table refresh).
+[[methods]]
+name = "vm20_deterministic_reserve"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "reprojected", anchor = { kind = "at_valuation" } },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`). VM-20 §2's due-and-deferred
+# premium asset is a COMPARISON adjustment: Minimum Reserve =
+# AggNPR + max(0, max(DR, SR) − (AggNPR − DDPA)). It reduces the
+# anniversary-dated NPR when testing the as-of-date DR/SR against it —
+# it never subtracts from the reported result (the DR-binding case is
+# DR + DDPA, not DR − DPA). RIPS computes its NPR as-of the valuation
+# month (npr::compute_npr), the same basis as its DR/SR, so the
+# anniversary-vs-reporting-date mismatch the DDPA corrects does not
+# exist here. If RIPS ever ingests anniversary-basis NPRs or reproduces
+# blank-level presentation, implement the literal §2 formula in the
+# reported-reserve composition (slot 8), on a valuation-NET basis —
+# not as a slot-7 write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "single"
+
+# ============================================================================
+# Phase 12: VM-20 Stochastic Reserve recipe.
+# ============================================================================
+#
+# Builds on the VM-20 DR recipe by adding stochastic scenario fan-out and
+# CTE(70) aggregation. Composition:
+#
+#   - Slot 1 (projections):       single path with scenario_set =
+#                                 "airg_2017_baseline" — the dispatcher
+#                                 fans out to all 16 AIRG scenarios at
+#                                 evaluation time
+#   - Slot 2 (valuation_premium): CashFlowMethod with NAER (Constant
+#                                 strategy for Phase 12 — PortfolioRollover
+#                                 lands in Phase 13+ when per-period rate
+#                                 variation wires through the engine)
+#   - Slot 3 (expense_allowance): None
+#   - Slot 4 (adequacy_ratio):    Unity
+#   - Slot 5 (deficiency):        Disabled
+#   - Slot 6 (floors):            [Zero, CSV, NetPremiumReserve(vm20_npr_2017_cso)]
+#   - Slot 7 (offsets):           none (no DPA — decision `vm20-no-dpa`)
+#   - Slot 8 (aggregation):       Cte { level = 0.7 } — VM-20 §6.B
+#                                 mandate
+#
+# Caller-side requirements:
+# - Build a ScenarioRegistry with 16 AIRG scenarios registered as
+#   `airg_2017_baseline_001` through `_016`.
+# - Supply prescribed_assumptions (parallel to vm20_deterministic_reserve)
+#   for the NPR floor.
+#
+# At evaluation time the dispatcher fans out 16 inner per-scenario
+# breakdowns, takes the worst 5 (= ceil(0.3 × 16)) by NSL, averages them
+# = the CTE(70) reserve. The full per-scenario detail lands in
+# breakdown.scenario_breakdowns; the aggregated reserve in breakdown.nsl;
+# the CTE audit metadata (worst-N count, sorted descending indices) in
+# breakdown.aggregation_metadata.
+[[methods]]
+name = "vm20_stochastic_reserve"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "airg_2017_baseline" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+# ============================================================================
+# Phase 13: Stochastic Exclusion Test (SET) variants of the VM-20 SR recipe.
+# ============================================================================
+#
+# VM-20 §6.A allows three carrier strategies for handling the SET:
+#
+#   (1) Don't claim exclusion — always run SR. Same shape as
+#       `vm20_stochastic_reserve` above, but with `stochastic_exclusion`
+#       made explicit so the audit trail is unambiguous.
+#
+#   (2) Claim exclusion via the mechanical Ratio Test (§6.A.1) — RIPS
+#       runs the test from the recipe's `baseline_set` +
+#       `deterministic_scenario`, compares the worst-case ratio against
+#       the threshold, and short-circuits to DR when it passes.
+#
+#   (3) Claim exclusion via Demonstration (§6.A.2) or Certification
+#       (§6.A.3) — these require carrier-level actuarial judgment that
+#       can't be automated. RIPS records the attestation reference and
+#       returns DR with the SR fan-out skipped entirely. The audit trail
+#       points an auditor at the carrier's signed memo / actuarial
+#       attestation supporting the exclusion.
+#
+# **Important**: the carrier's choice of SET strategy is itself a
+# regulatory documentation requirement (memorialized in the carrier's
+# valuation manual). RIPS does not infer or default the choice — every
+# recipe declares `stochastic_exclusion` explicitly (the
+# `StochasticExclusionSpec::Never` default exists only so legacy recipes
+# in the library that predate Phase 13 retain identity).
+
+# (1) Unconditional PBR SR: never claim exclusion.
+[[methods]]
+name = "vm20_sr_pbr_unconditional"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "airg_2017_baseline" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+[methods.recipe.stochastic_exclusion]
+kind = "never"
+
+# (2) Mechanical Ratio Test: SR is computed only if the test fails.
+[[methods]]
+name = "vm20_sr_with_ratio_test"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "airg_2017_baseline" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+[methods.recipe.stochastic_exclusion]
+kind = "test"
+[methods.recipe.stochastic_exclusion.test]
+kind = "ratio"
+threshold = 0.06
+baseline_set = "airg_2017_baseline"
+deterministic_scenario = "airg_2017_baseline_012"
+baseline_scenario = "airg_2017_baseline_009"
+on_missing_published_set = "generate"
+
+# (3) Excluded by Demonstration: carrier has signed an out-of-scope
+#     determination; RIPS returns DR + records the attestation reference
+#     in the audit trail (SR fan-out is skipped entirely).
+[[methods]]
+name = "vm20_sr_excluded_by_demonstration"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "airg_2017_baseline" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+[methods.recipe.stochastic_exclusion]
+kind = "always"
+method = "demonstration"
+attestation_ref = "actuarial_memo_2026q1_demo.pdf"
+
+# ============================================================================
+# Phase 14: Reported reserve rule — VM-20 §2.A `max(NPR, DR, SR)`.
+# ============================================================================
+#
+# VM-20 §2.A: "The minimum reserve held for a group of policies subject
+# to these requirements is the greater of (a) the [NPR], and (b) the
+# greater of the [DR] and the [SR]." Equivalently, `max(NPR, DR, SR)`.
+#
+# `reported_reserve_rule = MaxOf { components = [npr, dr, sr] }` makes
+# the rule explicit. The dispatcher composes the per-component values:
+#
+#   - **NPR** is read from the recipe's `NetPremiumReserve` floor value
+#     (already evaluated as part of the primary dispatch).
+#   - **SR** is the primary dispatch's NSL (the SR fan-out runs because
+#     `aggregation = Cte` + `scenario_set` + `stochastic_exclusion = Never`).
+#   - **DR** is computed by an internal re-dispatch with `stochastic_exclusion`
+#     overridden to `Always` (the SET gate's existing scenario-bound path
+#     produces a deterministic-equivalent reserve when SR is short-circuited).
+#
+# The `breakdown.reported_reserve` is the max; the per-component values
+# are preserved on `breakdown.reported_reserve_components` for audit.
+# Downstream consumers (audit viewer, ClickHouse) should report
+# `reported_reserve` when populated and fall back to `nsl` otherwise.
+#
+# All three Phase 13 SET strategies remain available — a carrier choosing
+# §6.A.2 Demonstration to skip SR would use the existing
+# `vm20_sr_excluded_by_demonstration` recipe (which has Always-skip and
+# `SingleComputed` reporting). This recipe is for carriers who DO compute
+# SR and report `max(NPR, DR, SR)` per the §2.A rule.
+[[methods]]
+name = "vm20_reported_max_npr_dr_sr"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "airg_2017_baseline" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+[methods.recipe.stochastic_exclusion]
+kind = "never"
+
+[methods.recipe.reported_reserve_rule]
+kind = "max_of"
+components = ["npr", "dr", "sr"]
+
+# ── Earned-rate demo method (T-035 data-driven golden) ──────
+# Best-estimate PV reserve that REQUIRES an earned rate: the engine
+# resolves the basis bundle's [earned_rate] (NAER) per firing and feeds
+# it into the inner-loop AV-rollforward crediting. Bound only by the
+# `ul_naer_demo` test product — not used by production products.
+[[methods]]
+name = "naer_demo_be_current"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+requires_earned_rate = true
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "continue"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = []
+
+[methods.recipe.offsets]
+stack = []
+
+# ── Prescribed VM-20 method (esg-vm20-prescribed S3) ────────
+# Binds the prescribed Scenario 12 to the Deterministic Reserve and the 16
+# Stochastic Exclusion Test scenarios (vm20_set_16) to the SR fan-out + Ratio
+# Test. The DR component (Phase 14 MaxOf) is computed under Scenario 12 — the
+# dispatcher collapses the fan-out path to a single scenario_id="scenario_12"
+# binding for the DR (see evaluate_dr_component). Requires "scenario_12" and the
+# "vm20_set_16" set to be registered (the engine scenario loader does this when a
+# run resolves this method). Reported reserve = max(NPR, DR, SR).
+[[methods]]
+name = "vm20_prescribed_scenario12_set16"
+[methods.recipe]
+# Reserves honour no-lapse guarantees (actuary, 2026-09-29): a policy
+# with one is projected at the minimum premium that keeps it in force.
+guaranteed_policy_premium = "keep_in_force"
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+nge_crediting = { target_spread = 0.0150, lag_months = 0 }
+sr_discount = "vm20_treasury_105"
+
+[methods.recipe.projections]
+kind = "named"
+paths = [
+    { name = "scenario_path", anchor = { kind = "at_valuation" }, scenario_set = "vm20_set_16" },
+]
+
+[methods.recipe.valuation_premium]
+kind = "cash_flow_method"
+discount_at_naer = true
+[methods.recipe.valuation_premium.naer_config]
+gross_yield = 0.045
+default_charge = 0.0010
+expense_charge = 0.0015
+[methods.recipe.valuation_premium.naer_config.reinvestment_strategy]
+kind = "multi_tenor_rollover"
+horizon_months = 180
+weights = [
+    { tenor_months = 84, weight = 0.5, spread_bps = 150.0 },
+    { tenor_months = 240, weight = 0.5, spread_bps = 150.0 },
+]
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [
+    { kind = "zero" },
+    { kind = "cash_surrender_value" },
+    { kind = "net_premium_reserve", config = { prescribed_basis = "vm20_npr_2017_cso" } },
+]
+
+# No DPA offset (decision `vm20-no-dpa`) — see the rationale on
+# vm20_deterministic_reserve: the §2 DDPA is a comparison adjustment,
+# inapplicable to RIPS's as-of-date NPR, never a reserve write-down.
+[methods.recipe.offsets]
+stack = []
+
+[methods.recipe.aggregation]
+kind = "cte"
+level = 0.7
+
+# SET Ratio Test gate (VM-20 §6.A.2): when `(b - a) / c < 0.06` against Scenario 9
+# (`vm20_set_16_009`), SR is excluded and the reported reserve is max(NPR, DR-under-Scenario-12)
+# via the SET-skip path; when it FAILS, the full SR fan-out over `vm20_set_16` runs
+# discounted along `1.05 * 1Y Treasury`.
+[methods.recipe.stochastic_exclusion]
+kind = "test"
+[methods.recipe.stochastic_exclusion.test]
+kind = "ratio"
+threshold = 0.06
+baseline_set = "vm20_set_16"
+deterministic_scenario = "scenario_12"
+baseline_scenario = "vm20_set_16_009"
+on_missing_published_set = "generate"

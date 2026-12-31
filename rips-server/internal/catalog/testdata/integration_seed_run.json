@@ -1,0 +1,19 @@
+{
+  "run_name": "Tracestore integration seed (inforce, unique policy_ids)",
+  "owner": "ci-seed",
+  "projection_date": "2025-01-01",
+  "contract_file": "contracts/integration_seed.csv",
+  "projection_months": 12,
+  "asset_model": "simple",
+  "parallel": true,
+  "audit": {
+    "sample_rate": 1.0,
+    "sample_seed": 1,
+    "capture_calculation_trace": true
+  },
+  "tracestore": {
+    "write_monthly_periods": true,
+    "write_calculation_trace": true,
+    "audit_source": "clickhouse"
+  }
+}

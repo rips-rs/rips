@@ -1,0 +1,23 @@
+case_id = "prop_reg_yrt_retention_edge"
+seed = 20261215
+generator_version = "prop-gen-v1.0.0"
+family = "reinsurance_treaty"
+violated_rule = "prop_r7_treaty_limits"
+expect_failure = false
+notes = "Clean-room MIT boundary fixture: YRT treaty evaluated on leap date 2028-02-29 near retention edge."
+
+[input]
+kind = "reinsurance_treaty"
+boundary = "leap_date"
+treaty_kind = "yrt"
+projection_date = "2028-02-29"
+effective_date = "2024-02-29"
+attained_age = 75
+bom_inforce = 0.625
+death_benefit_unit = 250000.0
+reserve_or_av_unit = 40000.0
+premium = 1500.0
+ceded_percentage = 0.0
+commission_rate = 0.0
+retention = 100000.0
+yrt_rate = 0.015

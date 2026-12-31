@@ -1,0 +1,117 @@
+{{define "title"}}New Run{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 72px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span><a href="/runs">RUNS</a><span>·</span>
+        <span class="tm-cyan">NEW</span>
+    </div>
+
+    <!-- Header panel -->
+    <div class="tm-panel" style="margin-bottom: 12px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">SUBMIT PROJECTION RUN <span class="tm-code">NEW</span></div>
+            <div class="tm-panel-right">
+                <a href="/jobs/new-set" class="tm-dim">need several variants? use a run-set ›</a>
+            </div>
+        </div>
+        <div class="tm-panel-body" style="padding: 12px 14px;">
+            <p class="tm-dim" style="margin: 0; font-size: 11.5px; max-width: 72ch;">
+                Configure input assumptions, portfolio, and execution parameters for a single projection or scenario analysis. All fields outside the required identity section default to the product's own values when left blank.
+            </p>
+        </div>
+    </div>
+
+    <form hx-post="/jobs" hx-target="#form-result" hx-swap="innerHTML">
+        {{template "_job_form_fields" .}}
+
+        <!-- ── Assumption Bundles (T-055) ───────────────────────── -->
+        <!-- Outside the shared partial: single-run form only. Run-set
+             variants override bundles via their per-variant JSON. -->
+        <div class="tm-panel" style="margin-bottom: 12px;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">ASSUMPTION BUNDLES <span class="tm-code">BND</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">outer-loop &amp; per-basis</span></div>
+            </div>
+            <div class="tm-panel-body">
+                <div class="form-grid">
+                    <div class="form-group full-width">
+                        <label for="outer_loop_bundle">Outer-Loop Bundle <span class="tm-faint">(optional)</span></label>
+                        <select id="outer_loop_bundle" name="outer_loop_bundle">
+                            <option value="">— Use product default (best-estimate bundle) —</option>
+                            {{range .Bundles}}
+                            <option value="{{.BundleID}}">{{.BundleID}}{{if .Description}} — {{.Description}}{{end}}</option>
+                            {{end}}
+                        </select>
+                        <p class="form-hint">Drives the outer-loop projection PV / IRR discounting. Leave on the default to let the engine resolve each product's <code>best_estimate</code> (then <code>statutory</code>) bundle. Inspect any bundle at <code>/bundles/{id}</code>.</p>
+                    </div>
+                </div>
+                {{if .BasisNames}}
+                <details style="margin-top: 4px;">
+                    <summary class="tm-dim" style="cursor: pointer; font-size: 11.5px; padding: 4px 0;">Advanced · per-basis overrides</summary>
+                    <p class="form-hint" style="margin-top: 6px;">Override the inner-loop reserve bundle for a specific basis, replacing the product TOML's default for this run only. Leave any row on "product default" to keep the product's binding.</p>
+                    <div class="form-grid">
+                        {{range .BasisNames}}
+                        <div class="form-group">
+                            <label for="basis_override_{{.}}">{{.}}</label>
+                            <select id="basis_override_{{.}}" name="basis_override[{{.}}]">
+                                <option value="">— product default —</option>
+                                {{range $.Bundles}}
+                                <option value="{{.BundleID}}">{{.BundleID}}</option>
+                                {{end}}
+                            </select>
+                        </div>
+                        {{end}}
+                    </div>
+                </details>
+                {{end}}
+            </div>
+        </div>
+
+        <div id="form-result" style="margin-top: 12px;"></div>
+    </form>
+
+    <!-- Sticky submit bar -->
+    <div style="position: fixed; left: 0; right: 0; bottom: 22px; border-top: 1px solid var(--tm-rule-2); background: var(--tm-bg-2); padding: 10px 20px; display: flex; align-items: center; gap: 12px; z-index: 50;">
+        <span class="tm-mono tm-dim" style="font-size: 10.5px;">
+            submitting as <span class="tm-cyan">single projection</span> · POST <span class="tm-faint">/jobs</span>
+        </span>
+        <div style="margin-left: auto; display: flex; gap: 8px;">
+            <a class="tm-btn tm-btn-ghost" href="/">Cancel</a>
+            <button type="submit" class="tm-btn tm-btn-primary" form="new-job-form"
+                    onclick="document.querySelector('form[hx-post=\'/jobs\']').requestSubmit();">
+                SUBMIT · <span style="opacity: 0.6; margin-left: 4px;">⌘↵</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function toggleContractSource() {
+    var src = document.getElementById('contract_source').value;
+    document.getElementById('contract-file-group').style.display = src === 'csv' ? '' : 'none';
+    document.getElementById('contract-snapshot-group').style.display = src === 'database' ? '' : 'none';
+}
+function toggleJobType() {
+    var jt = document.getElementById('job_type').value;
+    var isScenario = jt === 'scenario';
+    document.getElementById('scenario-dir-group').style.display = isScenario ? '' : 'none';
+    document.getElementById('max-scenarios-group').style.display = isScenario ? '' : 'none';
+    document.getElementById('rate-shock-group').style.display = isScenario ? '' : 'none';
+}
+// Submit on ⌘↵ / Ctrl+Enter from anywhere in the form.
+document.addEventListener('DOMContentLoaded', function() {
+    toggleContractSource();
+    toggleJobType();
+    var form = document.querySelector('form[hx-post="/jobs"]');
+    if (!form) return;
+    document.addEventListener('keydown', function(e) {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+    });
+});
+</script>
+{{end}}

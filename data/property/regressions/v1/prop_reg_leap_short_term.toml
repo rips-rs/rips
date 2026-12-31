@@ -1,0 +1,27 @@
+case_id = "prop_reg_leap_short_term"
+seed = 20261215
+generator_version = "prop-gen-v1.0.0"
+family = "term_life"
+violated_rule = "prop_r1_survival_bounds"
+expect_failure = false
+notes = "Clean-room MIT boundary fixture: 2024-02-29 leap-day issue, 1y term, 15m projection, fractional inforce."
+
+[input]
+kind = "life_contract"
+family = "term_life"
+boundary = "leap_date"
+issue_date = "2024-02-29"
+issue_age = 45
+term_years = 1
+maturity_month = 12
+projection_months = 15
+face_amount = 100000.0
+initial_av = 0.0
+annual_premium = 1200.0
+crediting_rate = 0.0
+annual_q_x = 0.004
+annual_lapse_rate = 0.03
+bom_inforce = 0.375
+requested_loan = 0.0
+loan_interest_rate = 0.04
+simulate_post_maturity_settlement = false

@@ -1,0 +1,23 @@
+case_id = "ref_cte_bnd_001"
+version = "v1"
+class = "stochastic_aggregation"
+regime = "boundary"
+title = "Non-integer discrete CTE(70) across 5 unsorted scenario reserves"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Reserves [10,40,20,50,30]: N=5, level=0.70 -> tail_start=3 -> worst 2 [40,50] mean=45.0; level=0.80 -> 50.0; level=0.0 -> 30.0."
+expected_intermediates = [
+  { id = "mean_level_0", label = "Level 0.0 equal-weight mean", metric_id = "stochastic_cte", expected = 30.0 },
+  { id = "cte_80_worst_one", label = "CTE(80) worst single scenario", metric_id = "stochastic_cte", expected = 50.0 },
+]
+expected_finals = [
+  { id = "cte_70_noninteger", label = "CTE(70) non-integer tail average", metric_id = "stochastic_cte", expected = 45.0 },
+]
+
+[inputs]
+reserves = [10.0, 40.0, 20.0, 50.0, 30.0]
+cte_level_primary = 0.70
+cte_level_tail = 0.80

@@ -1,0 +1,143 @@
+{{define "title"}}Compare Runs{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    Compare
+</div>
+
+<h1>Run Comparison</h1>
+
+{{if not .Runs}}
+<p class="muted">Select 2-3 runs from the <a href="/runs">Runs</a> page to compare.</p>
+{{else}}
+
+<div class="detail-grid" style="margin-bottom:1rem">
+{{range .Runs}}
+    <div class="detail-item">
+        <span class="detail-label">{{if .Name}}{{.Name}}{{else}}{{.ID}}{{end}}</span>
+        <span class="detail-value mono">{{.Policies}} policies, {{.Months}} months</span>
+    </div>
+{{end}}
+</div>
+
+{{if or .ManifestDiff .ComparisonReport .MovementBridge}}
+<div class="card" style="margin-bottom:1rem; padding:0.75rem 1rem;">
+    <h3 style="margin-top:0">Manifest Diff &amp; Materiality Summary</h3>
+    {{if .ManifestDiff}}
+    <p class="mono" style="margin:0.25rem 0">
+        Baseline: <code>{{.ManifestDiff.BaselineID}}</code> vs Candidate: <code>{{.ManifestDiff.CandidateID}}</code>
+    </p>
+    {{if .ManifestDiff.ChangedFields}}
+    <p style="margin:0.25rem 0">
+        Changed manifest fields:
+        {{range .ManifestDiff.ChangedFields}}<code>{{.}}</code> {{end}}
+    </p>
+    {{else}}
+    <p class="muted" style="margin:0.25rem 0">No manifest differences detected between compared runs.</p>
+    {{end}}
+    {{end}}
+    {{if .ComparisonReport}}
+    <p class="mono" style="margin:0.25rem 0">
+        Compare ID: <code>{{.ComparisonReport.CompareID}}</code> &middot;
+        Classification: <code>{{.ComparisonReport.Classification}}</code> &middot;
+        CMP-01={{.ComparisonReport.Cmp01Passed}}
+        CMP-02={{.ComparisonReport.Cmp02Passed}}
+        CMP-03={{.ComparisonReport.Cmp03Passed}}
+    </p>
+    <p class="muted" style="margin:0.25rem 0">{{.ComparisonReport.Detail}}</p>
+    {{end}}
+    {{if .MovementBridge}}
+    <h4 style="margin:0.65rem 0 0.25rem 0">Reserve Movement Bridge</h4>
+    <p class="mono" style="margin:0.25rem 0">
+        Bridge ID: <code>{{.MovementBridge.BridgeID}}</code> &middot;
+        Method: <code>{{.MovementBridge.AllocationMethod}}</code> &middot;
+        Net Residual: <code>{{printf "%.6g" .MovementBridge.NetUnexplainedResidual}}</code> &middot;
+        Gross Abs Residual: <code>{{printf "%.6g" .MovementBridge.GrossAbsUnexplainedResidual}}</code> &middot;
+        Breaching Scopes: <code>{{.MovementBridge.BreachingScopeCount}}</code> &middot;
+        MOV-01={{.MovementBridge.Mov01Passed}}
+        MOV-02={{.MovementBridge.Mov02Passed}}
+        MOV-03={{.MovementBridge.Mov03Passed}}
+    </p>
+    <p class="muted" style="margin:0.25rem 0">{{.MovementBridge.Detail}}</p>
+    {{end}}
+</div>
+{{end}}
+
+<div class="chart-grid">
+    <div class="chart-container">
+        <h3>Account Value Comparison</h3>
+        <div id="chart-av-compare"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Net Cash Flow Comparison</h3>
+        <div id="chart-cf-compare"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Policy Count Comparison</h3>
+        <div id="chart-pc-compare"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Credited Rate Comparison</h3>
+        <div id="chart-cr-compare"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var runs = {{.ChartJSON}};
+    if (!runs || runs.length === 0 || typeof uPlot === 'undefined') return;
+
+    var colors = window.RIPS_PALETTE.data;
+
+    function makeChart(elId, field, label, fmt) {
+        // Use the longest month series as x-axis
+        var maxLen = 0;
+        runs.forEach(function(r) { if (r.data.length > maxLen) maxLen = r.data.length; });
+        var months = [];
+        for (var i = 0; i < maxLen; i++) months.push(i);
+
+        var series = [{}];
+        var data = [months];
+        runs.forEach(function(r, idx) {
+            series.push({
+                label: r.name,
+                stroke: colors[idx % colors.length],
+                width: 2,
+                value: function(u,v) { return v == null ? '-' : fmt(v); }
+            });
+            var vals = r.data.map(function(d) { return d[field]; });
+            // Pad with nulls if shorter
+            while (vals.length < maxLen) vals.push(null);
+            data.push(vals);
+        });
+
+        var el = document.getElementById(elId);
+        if (!el) return;
+        new uPlot({
+            width: el.offsetWidth,
+            height: 240,
+            series: series,
+            axes: [
+                UPLOT_DARK.axis({ label: 'Month' }),
+                UPLOT_DARK.axis({ label: label })
+            ],
+            scales: UPLOT_DARK.scales()
+        }, data, el);
+    }
+
+    function fmtM(v) { return '$' + (v/1e6).toFixed(1) + 'M'; }
+    function fmtK(v) { return '$' + (v/1e3).toFixed(0) + 'K'; }
+    function fmtN(v) { return v.toLocaleString(); }
+    function fmtPct(v) { return (v*100).toFixed(3) + '%'; }
+
+    makeChart('chart-av-compare', 'total_account_value', 'Account Value', fmtM);
+    makeChart('chart-cf-compare', 'net_cash_flow', 'Net Cash Flow', fmtK);
+    makeChart('chart-pc-compare', 'policy_count', 'Policies', fmtN);
+    makeChart('chart-cr-compare', 'credited_rate', 'Credited Rate', fmtPct);
+})();
+</script>
+
+{{end}}
+{{end}}

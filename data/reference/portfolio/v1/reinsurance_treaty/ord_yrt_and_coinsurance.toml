@@ -1,0 +1,36 @@
+case_id = "ref_reins_ord_001"
+version = "v1"
+class = "reinsurance_treaty"
+regime = "ordinary"
+title = "Coinsurance (40% + 25% allowance) and YRT ($150k retention) treaty settlement"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Coinsurance cedes 40% of $3000 premium ($1200) with 25% commission ($300), $1600 claims, $200 surrender. YRT NAAR=400k, ceded AAR=250k, monthly premium=73.5, ceded claim=2500."
+expected_intermediates = [
+  { id = "coins_ceded_premium", label = "Coinsurance ceded gross premium", metric_id = "cash_flow", expected = 1200.0 },
+  { id = "coins_ceding_commission", label = "Coinsurance ceding commission", metric_id = "cash_flow", expected = 300.0 },
+  { id = "coins_ceded_death_claim", label = "Coinsurance ceded death claim", metric_id = "cash_flow", expected = 1600.0 },
+  { id = "coins_ceded_surrender", label = "Coinsurance ceded surrender", metric_id = "cash_flow", expected = 200.0 },
+]
+expected_finals = [
+  { id = "yrt_premium", label = "Monthly YRT reinsurance premium", metric_id = "cash_flow", expected = 73.5 },
+  { id = "yrt_ceded_death_claim", label = "YRT proportional ceded death claim", metric_id = "cash_flow", expected = 2500.0 },
+]
+
+[inputs]
+projection_date = "2026-06-01"
+attained_age = 45
+bom_inforce = 0.98
+death_benefit_unit = 500000.0
+reserve_or_av_unit = 100000.0
+first_year_premium = 1000.0
+renewal_premium = 2000.0
+death_claims = 4000.0
+surrender_benefits = 500.0
+coins_ceded_pct = 0.40
+coins_commission_rate = 0.25
+yrt_retention = 150000.0
+yrt_annual_rate = 0.0036

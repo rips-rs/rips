@@ -1,0 +1,293 @@
+{{define "title"}}New Run-Set{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 72px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span><a href="/runs">RUNS</a><span>·</span>
+        <span class="tm-cyan">RUN-SET</span>
+    </div>
+
+    <!-- Header panel -->
+    <div class="tm-panel" style="margin-bottom: 12px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">SUBMIT RUN-SET <span class="tm-code">SET</span></div>
+            <div class="tm-panel-right">
+                <a href="/jobs/new" class="tm-dim">single projection? use new-run ›</a>
+            </div>
+        </div>
+        <div class="tm-panel-body" style="padding: 12px 14px;">
+            <p class="tm-dim" style="margin: 0; font-size: 11.5px; max-width: 80ch;">
+                Queue several related projection runs together — typically a sensitivity sweep where the base config is varied along one or two parameters. Each variant becomes its own job, sharing one named run-set for grouping and bulk cancel. Build up to 5 variants in the form below, or <strong>upload a TOML config file</strong> for up to 100 in one shot.
+            </p>
+        </div>
+    </div>
+
+    <!-- Upload config file (fast path; bypasses the manual builder) -->
+    <div class="tm-panel" style="margin-bottom: 12px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">UPLOAD CONFIG FILE <span class="tm-code">TOML</span></div>
+            <div class="tm-panel-right"><span class="tm-faint">up to 100 variants · skips the form below</span></div>
+        </div>
+        <div class="tm-panel-body">
+            <p class="form-hint" style="margin-top: 0;">
+                Submit an entire sweep from a TOML file — the fast path for large or scripted runs. The file defines <code>name</code>, a <code>[base]</code> table, and one <code>[[variant]]</code> table per run; every key in a variant other than <code>name</code> is a merge-patch override onto the base. Uploading submits immediately and ignores the manual builder below.
+            </p>
+            <form hx-post="/jobs/new-set/upload" hx-encoding="multipart/form-data"
+                  hx-target="#upload-result" hx-swap="innerHTML"
+                  style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                <input type="file" name="config_file" accept=".toml,text/plain" required
+                       style="font-size: 11.5px;">
+                <button type="submit" class="tm-btn tm-btn-primary">UPLOAD &amp; SUBMIT</button>
+            </form>
+            <details style="margin-top: 10px;">
+                <summary class="tm-dim" style="cursor: pointer; font-size: 11px;">example file</summary>
+                <pre class="json-preview" style="margin-top: 8px;">name = "mortality-sensitivity"
+
+[base]
+run_name        = "2026Q2 base"
+owner           = "actuary"
+projection_date = "2026-06-30"
+products        = ["GUL3"]
+contract_file   = "inforce.csv"
+
+[[variant]]
+name = "mort +5%"
+mortality_multiplier = 1.05
+
+[[variant]]
+name = "mort -5%"
+mortality_multiplier = 0.95</pre>
+            </details>
+            <div id="upload-result" style="margin-top: 10px;"></div>
+        </div>
+    </div>
+
+    <form id="run-set-form" hx-post="/jobs/new-set" hx-target="#form-result" hx-swap="innerHTML">
+
+        <!-- Run-set name panel -->
+        <div class="tm-panel" style="margin-bottom: 12px;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">RUN-SET NAME <span class="tm-code">SET</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">shared across every variant</span></div>
+            </div>
+            <div class="tm-panel-body">
+                <div class="form-group full-width">
+                    <label for="run_set_name">Name <span class="tm-neg">*</span></label>
+                    <input type="text" id="run_set_name" name="run_set_name"
+                           placeholder="Q4 2025 Mortality Sensitivity"
+                           maxlength="255" required>
+                    <p class="form-hint">Required. Identifies the entire sweep on the runs index. Names do not need to be unique.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Base configuration -->
+        <div class="tm-panel" style="margin-bottom: 12px;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">BASE CONFIGURATION <span class="tm-code">BASE</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">applies to every variant unless overridden</span></div>
+            </div>
+            <div class="tm-panel-body" style="padding: 10px;">
+                {{template "_job_form_fields" .}}
+            </div>
+        </div>
+
+        <!-- Variants -->
+        <div class="tm-panel" style="margin-bottom: 12px;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">VARIANTS <span class="tm-code">VAR</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">1–5 · JSON merge-patch over base</span></div>
+            </div>
+            <div class="tm-panel-body">
+                <p class="form-hint" style="margin-top: 0;">Each variant produces one job. Overrides are JSON merge-patch (RFC 7396): scalars and arrays replace; objects recurse; explicit <code>null</code> removes a key. Leave the textarea blank for an unmodified copy of the base.</p>
+                <div id="variants-container" style="margin-top: 10px;">
+                    <div class="variant-row" data-idx="0">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Variant Name <span class="tm-neg">*</span></label>
+                                <input type="text" name="variant_name[]" maxlength="255" required
+                                       placeholder="Base" value="Base">
+                            </div>
+                            <div class="form-group full-width">
+                                <label>Overrides <span class="tm-faint">(JSON)</span></label>
+                                <textarea name="variant_overrides[]" rows="3" placeholder="{}"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: 10px; display: flex; gap: 10px; align-items: center;">
+                    <button type="button" id="add-variant-btn" class="tm-btn"
+                            onclick="addVariantRow()">+ Add Variant</button>
+                    <span id="variant-count-note" class="tm-mono tm-faint" style="font-size: 10.5px;"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- JSON preview -->
+        <div class="tm-panel" style="margin-bottom: 12px;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">WIRE FORMAT <span class="tm-code">JSON</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">same body the upload endpoint will accept</span></div>
+            </div>
+            <div class="tm-panel-body">
+                <p class="form-hint" style="margin-top: 0;">Updates as you edit. Copy this to script future submissions via <code>POST /api/jobs/run-set</code>. Round-trips through <code>/jobs/new-set/preview</code> for server-side form parsing and validation.</p>
+                <pre id="json-preview" class="json-preview">— fill in the form above —</pre>
+            </div>
+        </div>
+
+        <div id="form-result" style="margin-top: 12px;"></div>
+    </form>
+
+    <!-- Sticky submit bar -->
+    <div style="position: fixed; left: 0; right: 0; bottom: 22px; border-top: 1px solid var(--tm-rule-2); background: var(--tm-bg-2); padding: 10px 20px; display: flex; align-items: center; gap: 12px; z-index: 50;">
+        <span class="tm-mono tm-dim" style="font-size: 10.5px;">
+            submitting as <span class="tm-cyan">run-set</span> · POST <span class="tm-faint">/jobs/new-set</span>
+        </span>
+        <div style="margin-left: auto; display: flex; gap: 8px;">
+            <a class="tm-btn tm-btn-ghost" href="/">Cancel</a>
+            <button type="submit" class="tm-btn tm-btn-primary"
+                    onclick="document.getElementById('run-set-form').requestSubmit();">
+                SUBMIT · <span style="opacity: 0.6; margin-left: 4px;">⌘↵</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// MAX_VARIANTS mirrors the server-side cap (handlers_runset.go). The
+// server is the authoritative limit; this just gates the form UI.
+const MAX_VARIANTS = 5;
+
+function toggleContractSource() {
+    var src = document.getElementById('contract_source').value;
+    document.getElementById('contract-file-group').style.display = src === 'csv' ? '' : 'none';
+    document.getElementById('contract-snapshot-group').style.display = src === 'database' ? '' : 'none';
+}
+function toggleJobType() {
+    var jt = document.getElementById('job_type').value;
+    var isScenario = jt === 'scenario';
+    document.getElementById('scenario-dir-group').style.display = isScenario ? '' : 'none';
+    document.getElementById('max-scenarios-group').style.display = isScenario ? '' : 'none';
+    document.getElementById('rate-shock-group').style.display = isScenario ? '' : 'none';
+}
+
+function variantRows() {
+    return document.querySelectorAll('#variants-container .variant-row');
+}
+
+function updateAddButton() {
+    var btn = document.getElementById('add-variant-btn');
+    var note = document.getElementById('variant-count-note');
+    var n = variantRows().length;
+    btn.disabled = n >= MAX_VARIANTS;
+    note.textContent = n >= MAX_VARIANTS
+        ? 'max · 5 variants'
+        : '(' + n + ' of ' + MAX_VARIANTS + ')';
+}
+
+function addVariantRow() {
+    var existing = variantRows().length;
+    if (existing >= MAX_VARIANTS) return;
+    var idx = existing;
+    var container = document.getElementById('variants-container');
+    var row = document.createElement('div');
+    row.className = 'variant-row';
+    row.dataset.idx = idx;
+    row.innerHTML =
+        '<hr style="margin: 10px 0; border: 0; border-top: 1px solid var(--tm-rule);">' +
+        '<div class="form-grid">' +
+        '  <div class="form-group">' +
+        '    <label>Variant Name <span class="tm-neg">*</span></label>' +
+        '    <input type="text" name="variant_name[]" maxlength="255" required ' +
+        '           placeholder="Variant ' + (idx + 1) + '">' +
+        '    <button type="button" class="tm-btn tm-btn-ghost" style="margin-top: 6px; padding: 3px 10px; font-size: 10px;" ' +
+        '            onclick="removeVariantRow(this)">remove</button>' +
+        '  </div>' +
+        '  <div class="form-group full-width">' +
+        '    <label>Overrides <span class="tm-faint">(JSON)</span></label>' +
+        '    <textarea name="variant_overrides[]" rows="3" placeholder=\'{"mortality_multiplier": 1.05}\'></textarea>' +
+        '  </div>' +
+        '</div>';
+    container.appendChild(row);
+    updateAddButton();
+    schedulePreview();
+}
+
+function removeVariantRow(btn) {
+    var row = btn.closest('.variant-row');
+    if (row) row.remove();
+    updateAddButton();
+    schedulePreview();
+}
+
+var previewTimer = null;
+var previewSeq = 0;
+function schedulePreview() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(refreshPreview, 300);
+}
+
+// refreshPreview posts the current form fields to /jobs/new-set/preview so the
+// server parses them through the exact same parseBaseJobForm + validate + merge
+// pipeline as submit and returns the canonical typed CreateRunSetRequest JSON.
+function refreshPreview() {
+    var form = document.getElementById('run-set-form');
+    var pre = document.getElementById('json-preview');
+    if (!form || !pre) return;
+
+    var seq = ++previewSeq;
+    var params = new URLSearchParams();
+    var fd = new FormData(form);
+    fd.forEach(function(value, key) {
+        if (typeof value === 'string') {
+            params.append(key, value);
+        }
+    });
+
+    fetch('/jobs/new-set/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: params.toString(),
+    }).then(function(resp) {
+        return resp.json().then(function(payload) {
+            return { ok: resp.ok, status: resp.status, payload: payload };
+        }).catch(function() {
+            return { ok: resp.ok, status: resp.status, payload: { error: 'unexpected non-JSON response' } };
+        });
+    }).then(function(res) {
+        if (seq !== previewSeq) return;
+        var rendered = res.payload && res.payload.request
+            ? JSON.stringify(res.payload.request, null, 2)
+            : '';
+        if (res.ok) {
+            pre.textContent = rendered;
+            return;
+        }
+        var msg = (res.payload && res.payload.error) || ('HTTP ' + res.status);
+        pre.textContent = rendered
+            ? '⚠ ' + msg + '\n\n' + rendered
+            : '⚠ ' + msg;
+    }).catch(function(err) {
+        if (seq !== previewSeq) return;
+        console.warn('run-set preview fetch failed:', err);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    toggleContractSource();
+    toggleJobType();
+    updateAddButton();
+    var form = document.getElementById('run-set-form');
+    form.addEventListener('input', schedulePreview);
+    form.addEventListener('change', schedulePreview);
+    // ⌘↵ / Ctrl+↵ submits from anywhere.
+    document.addEventListener('keydown', function(e) {
+        if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+    });
+});
+</script>
+{{end}}

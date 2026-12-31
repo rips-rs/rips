@@ -1,0 +1,28 @@
+case_id = "ref_wl_bnd_001"
+version = "v1"
+class = "whole_life_commutation"
+regime = "boundary"
+title = "Single-pay whole life and terminal-age commutation boundary (age 117 to omega=120)"
+license = "MIT"
+provenance = "commutation_hand_derivation"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-15"
+effective_date = "2026-12-15"
+derivation_notes = "3-year horizon to omega=120 with q=[0.25,0.50,1.00], i=4%, face=1000, m=1 (single-pay): CRVM equals net level reserve and A_{x+t} matches prospective V_t."
+expected_intermediates = [
+  { id = "nsp_a_x", label = "Single-pay whole life net single premium", metric_id = "statutory_reserve", expected = 920.4668297678651 },
+  { id = "one_year_term_c0", label = "Year-1 term cost c0", metric_id = "cash_flow", expected = 240.38461538461536 },
+  { id = "net_level_premium", label = "Single-pay net level premium", metric_id = "cash_flow", expected = 920.4668297678651 },
+]
+expected_finals = [
+  { id = "terminal_reserve_y1", label = "Year-1 single-pay terminal reserve", metric_id = "statutory_reserve", expected = 943.0473372781063 },
+  { id = "terminal_reserve_y2", label = "Year-2 terminal reserve before omega", metric_id = "statutory_reserve", expected = 961.5384615384614 },
+  { id = "crvm_reserve_y1", label = "Year-1 CRVM reserve (m=1 boundary)", metric_id = "statutory_reserve", expected = 943.0473372781063 },
+]
+
+[inputs]
+issue_age = 117
+face_amount = 1000.0
+premium_years = 1
+interest = 0.04
+mortality_rates = [0.25, 0.5, 1.0]

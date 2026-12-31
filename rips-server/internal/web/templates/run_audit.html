@@ -1,0 +1,317 @@
+{{define "title"}}Audit — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    Audit
+</div>
+
+<h1>Audit Detail</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>Reconstructed from calculation trace.</strong> Monthly values
+    are sourced from <code>output/runs/{{.RunID}}_trace/</code>:
+    per-policy rollforwards from <code>policy_&lt;id&gt;.jsonl</code>,
+    per-block asset + liability aggregates from
+    <code>block_&lt;id&gt;.jsonl</code>. Click any value in the policy
+    tables to drill into its formula and inputs.
+</div>
+
+<div class="card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Run ID</dt>
+            <dd class="mono">{{.RunID}}</dd>
+        </div>
+        <div>
+            <dt>Audit Policies</dt>
+            <dd>{{.Audit.AuditCount}}</dd>
+        </div>
+        <div>
+            <dt>Selection</dt>
+            <dd>{{.Audit.SelectionSummary}}</dd>
+        </div>
+    </dl>
+</div>
+
+{{if .PolicyFilter}}
+<div class="card form-hint" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+    <span>Filtered to policy <code class="mono">{{.PolicyFilter}}</code> ({{len .Audit.Policies}} matching).</span>
+    <a href="/runs/{{.RunID}}/audit">Show all policies</a>
+</div>
+{{else if gt .TotalPages 1}}
+<div class="card form-hint" style="margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
+    <span>Showing policies <strong>{{.PolicyStart}}&ndash;{{.PolicyEnd}}</strong> of <strong>{{.Audit.AuditCount}}</strong> (page {{.Page}} of {{.TotalPages}})</span>
+    <span>
+        {{if gt .PrevPage 0}}<a href="/runs/{{.RunID}}/audit?page={{.PrevPage}}">&lsaquo; Previous</a>{{end}}
+        {{if and (gt .PrevPage 0) (gt .NextPage 0)}} &middot; {{end}}
+        {{if gt .NextPage 0}}<a href="/runs/{{.RunID}}/audit?page={{.NextPage}}">Next &rsaquo;</a>{{end}}
+    </span>
+</div>
+{{end}}
+
+{{$runID := .RunID}}
+{{range .Audit.Policies}}
+{{$pid := .PolicyID}}
+<h2>Policy: {{$pid}}
+    <a href="/runs/{{$runID}}/policy/{{$pid}}/trace" class="form-hint" style="font-weight: normal; font-size: 0.85rem; margin-left: 0.75rem;">open full trace &rsaquo;</a>
+</h2>
+
+<h3>Current Basis Rollforward</h3>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Month</th>
+            <th class="text-right">BOM AV</th>
+            <th class="text-right">Premium</th>
+            <th class="text-right">Expense</th>
+            <th class="text-right">COI</th>
+            <th class="text-right">Interest</th>
+            <th class="text-right">EOM AV</th>
+            <th class="text-right">Death Benefit</th>
+            <th class="text-right">Surrender Value</th>
+            <th class="text-center">NLG</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .CurrentRollforward}}
+        {{$m := .Month}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono text-right">{{formatCurrency .BomAccountValue}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "premium" (formatCurrency .Premium)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "expense_charges" (formatCurrency .ExpenseCharges)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "coi_charge" (formatCurrency .CoiCharge)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "interest_credited" (formatCurrency .InterestCredited)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "eom_account_value" (formatCurrency .EomAccountValue)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "death_benefit" (formatCurrency .DeathBenefit)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m "surrender_value" (formatCurrency .SurrenderValue)}}</td>
+            <td class="text-center">{{if .NlgActive}}<span class="badge badge-ok">on</span>{{else}}<span class="badge">off</span>{{end}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{if .HasReserves}}
+<h3>Reserves by Valuation Basis</h3>
+<p class="form-hint">Per-month, per-basis line items reconstructed from <code>reserve.{basis}.*</code> calculation-trace records emitted by the recipe-driven dispatcher. Each numeric cell drills through into the trace field view; per-floor, per-offset, and per-segment detail stays in the trace.</p>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Month</th>
+            <th>Basis</th>
+            <th class="text-right">Prospective</th>
+            <th class="text-right">Adequacy</th>
+            <th class="text-right">CRVM</th>
+            <th class="text-right">Deficiency</th>
+            <th class="text-right">Subtotal</th>
+            <th class="text-right">Floored</th>
+            <th class="text-right">Offsets</th>
+            <th class="text-right">NSL</th>
+            <th class="text-right">Reported</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .CurrentRollforward}}
+        {{$m := .Month}}
+        {{range .SortedReserves}}
+        {{$basis := .BasisName}}
+        {{$bd := .Breakdown}}
+        <tr>
+            <td class="mono text-right">{{$m}}</td>
+            <td class="mono">{{$basis}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.prospective" $basis) (formatCurrency $bd.Prospective)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.adequacy_ratio" $basis) (formatValue $bd.AdequacyRatio)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.crvm" $basis) (formatCurrency $bd.Crvm)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.deficiency" $basis) (formatCurrency $bd.Deficiency)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.subtotal" $basis) (formatCurrency $bd.Subtotal)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.floored" $basis) (formatCurrency $bd.Floored)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.offset_total" $basis) (formatCurrency $bd.OffsetTotal)}}</td>
+            <td class="mono text-right">{{traceLink $runID $pid $m (printf "reserve.%s.nsl" $basis) (formatCurrency $bd.Nsl)}}</td>
+            <td class="mono text-right">{{if $bd.Reported}}{{traceLink $runID $pid $m (printf "reserve.%s.reported" $basis) (formatCurrency (deref $bd.Reported))}}{{else}}&mdash;{{end}}</td>
+        </tr>
+        {{end}}
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if hasCgDetail .CurrentRollforward}}
+<h3>CG Account Rollforward</h3>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th class="text-right">BOM CG1</th>
+            <th class="text-right">BOM CG2</th>
+            <th class="text-right">BOM CG3</th>
+            <th class="text-right">Net Prem</th>
+            <th class="text-center">Route</th>
+            <th class="text-right">Admin</th>
+            <th class="text-right">Exp</th>
+            <th class="text-center">Tbl</th>
+            <th class="text-right">CG NAAR</th>
+            <th class="text-right">CG COI</th>
+            <th class="text-right">CG1 Int</th>
+            <th class="text-right">CG2 Int</th>
+            <th class="text-right">CG3 Int</th>
+            <th class="text-right">EOM CG1</th>
+            <th class="text-right">EOM CG2</th>
+            <th class="text-right">EOM CG3</th>
+            <th class="text-right">CG Total</th>
+            <th class="text-center">NLG</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .CurrentRollforward}}{{if .CgDetail}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.BomCg1}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.BomCg2}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.BomCg3}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.NetPremium}}</td>
+            <td class="text-center">{{.CgDetail.PremiumRoutedTo}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.AdminFee}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.ExpenseCharge}}</td>
+            <td class="text-center">{{.CgDetail.CoiTableUsed}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.CgNaar}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.CgCoiCharge}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.Cg1Interest}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.Cg2Interest}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.Cg3Interest}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.EomCg1}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.EomCg2}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.EomCg3}}</td>
+            <td class="mono text-right">{{formatCurrency .CgDetail.EomCgTotal}}</td>
+            <td class="text-center">{{if .CgDetail.NlgTestPerformed}}{{if .CgDetail.NlgTestPassed}}<span class="badge badge-ok">pass</span>{{else}}<span class="badge badge-bad">fail</span>{{end}}{{else}}&mdash;{{end}}</td>
+        </tr>
+        {{end}}{{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if .GuaranteedRollforward}}
+<h3>Guaranteed Basis Inner Loop</h3>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Month</th>
+            <th class="text-right">BOM AV</th>
+            <th class="text-right">Premium</th>
+            <th class="text-right">Expense</th>
+            <th class="text-right">COI</th>
+            <th class="text-right">Interest</th>
+            <th class="text-right">EOM AV</th>
+            <th class="text-right">Death Benefit</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .GuaranteedRollforward.Periods}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono text-right">{{formatCurrency .BomAccountValue}}</td>
+            <td class="mono text-right">{{formatCurrency .Premium}}</td>
+            <td class="mono text-right">{{formatCurrency .ExpenseCharges}}</td>
+            <td class="mono text-right">{{formatCurrency .CoiCharge}}</td>
+            <td class="mono text-right">{{formatCurrency .InterestCredited}}</td>
+            <td class="mono text-right">{{formatCurrency .EomAccountValue}}</td>
+            <td class="mono text-right">{{formatCurrency .DeathBenefit}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{if .GuaranteedRollforward.TerminationReason}}
+<p class="form-hint">Termination: {{deref .GuaranteedRollforward.TerminationReason}}</p>
+{{end}}
+{{end}}
+
+{{end}}
+
+{{if .Audit.Blocks}}
+<h2 style="margin-top:3rem">Block-Level Asset &amp; Liability Rollforward</h2>
+<p class="form-hint">Per-block monthly aggregates sourced from the Phase 1 asset-side trace (<code>block_&lt;id&gt;.jsonl</code>). Each traced block produces one asset rollforward (what the portfolio earned / held / marked) and one liability rollforward (what the policies in the block collected / paid / held).</p>
+
+{{range .Audit.Blocks}}
+<h3>Block: <span class="mono">{{.BlockID}}</span></h3>
+
+<h4>Asset Rollforward</h4>
+<p class="form-hint">Flow columns (coupon income, swap net income) are <strong>monthly</strong> — the money that actually flowed through the portfolio this month, matching the monthly liability cash flows that drive reinvestment / divestment. Cash, book value, and market value are point-in-time month-end balances. MTM Δ is the month-over-month change in market value. The engine's annualized earned rate (consumed by credited-rate strategies) is attached as a note on the <code>earned_rate</code> trace record.</p>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Month</th>
+            <th class="text-right">Earned Rate (monthly)</th>
+            <th class="text-right">Earning Base</th>
+            <th class="text-right">Bond Coupon</th>
+            <th class="text-right">MBS Coupon</th>
+            <th class="text-right">Swap Income</th>
+            <th class="text-right">Cash</th>
+            <th class="text-right">Book Value</th>
+            <th class="text-right">Market Value</th>
+            <th class="text-right">MTM Δ</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Periods}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono text-right">{{formatValue .EarnedRateMonthly}}</td>
+            <td class="mono text-right">{{formatCurrency .EarningBase}}</td>
+            <td class="mono text-right">{{formatCurrency .CouponIncomeBondsMonthly}}</td>
+            <td class="mono text-right">{{formatCurrency .CouponIncomeMBSMonthly}}</td>
+            <td class="mono text-right">{{formatCurrency .SwapNetIncomeMonthly}}</td>
+            <td class="mono text-right">{{formatCurrency .PortfolioCash}}</td>
+            <td class="mono text-right">{{formatCurrency .PortfolioBookValue}}</td>
+            <td class="mono text-right">{{formatCurrency .PortfolioMarketValue}}</td>
+            <td class="mono text-right">{{formatCurrency .MTMDelta}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+<h4>Block Liability Rollforward</h4>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Month</th>
+            <th class="text-right">Premium</th>
+            <th class="text-right">Death Claims</th>
+            <th class="text-right">Surrender</th>
+            <th class="text-right">Expenses</th>
+            <th class="text-right">Net Cash Flow</th>
+            <th class="text-right">Total AV</th>
+            <th class="text-right">In-force</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Periods}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalPremium}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalDeathClaims}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalSurrenderBenefits}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalExpenses}}</td>
+            <td class="mono text-right">{{formatCurrency .NetCashFlow}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalAccountValue}}</td>
+            <td class="mono text-right">{{formatValue .InforceCount}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+{{end}}
+{{end}}

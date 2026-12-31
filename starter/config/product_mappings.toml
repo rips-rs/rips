@@ -1,0 +1,184 @@
+# Minimal clean-room starter product mappings (MIT OR Apache-2.0).
+items = [
+  { name = "first_year_premium", account = "00411001" },
+  { name = "renewal_premium", account = "00411002" },
+  { name = "death_claims", account = "00516020" },
+  { name = "surrender_benefits", account = "00516530" },
+  { name = "maturity_benefit", account = "00516532" },
+  { name = "acquisition_expense", account = "00518500", sub_account = "acquisition" },
+  { name = "maintenance_expense", account = "00518500", sub_account = "maintenance" },
+  { name = "coi_charge", account = "unassigned", sub_account = "coi" },
+  { name = "expense_charges", account = "unassigned", sub_account = "policy_admin" },
+  { name = "loan_interest", account = "unassigned", sub_account = "loan_interest" },
+  { name = "uncollectable_charges_collected", account = "unassigned", sub_account = "uncollectable" },
+  { name = "withdrawal_fee", account = "unassigned", sub_account = "withdrawal_fee" },
+  { name = "withdrawal_surrender_charge", account = "unassigned", sub_account = "surrender_charge" },
+  { name = "gmdb_fee", account = "unassigned", sub_account = "gmdb" },
+  { name = "glwb_fee", account = "unassigned", sub_account = "glwb" },
+  { name = "gmab_fee", account = "unassigned", sub_account = "gmab" },
+  { name = "gmmb_fee", account = "unassigned", sub_account = "gmmb" },
+  { name = "gmib_fee", account = "unassigned", sub_account = "gmib" },
+  { name = "interest_credited", account = "unassigned" },
+  { name = "withdrawal_amount", account = "unassigned" },
+  { name = "premium_refund", account = "unassigned" },
+  { name = "lapse_prevention_top_up", account = "unassigned" },
+  { name = "glwb_payment", account = "unassigned" },
+  { name = "gmab_topup", account = "unassigned", sub_account = "gmab_topup" },
+  { name = "gmib_payment", account = "unassigned", sub_account = "gmib" },
+  { name = "av_released_at_death", account = "unassigned", sub_account = "av_death" },
+  { name = "av_released_at_lapse", account = "unassigned", sub_account = "av_lapse" },
+  { name = "av_released_at_maturity", account = "unassigned", sub_account = "av_maturity" },
+  { name = "premium_from_fund", account = "unassigned" },
+  { name = "premium_to_fund", account = "unassigned" },
+  { name = "uncollected_fund_charges", account = "unassigned" },
+  { name = "dividend_paid_cash", account = "unassigned", sub_account = "cash" },
+  { name = "dividend_to_deposit", account = "unassigned", sub_account = "deposit" },
+  { name = "dividend_to_pua", account = "unassigned", sub_account = "pua" },
+  { name = "dividend_to_oyt", account = "unassigned", sub_account = "oyt" },
+  { name = "deposit_paid", account = "unassigned" },
+  { name = "loan_advanced", account = "20112500" },
+  { name = "loan_repaid", account = "20112500" },
+  { name = "loan_released_at_death", account = "20112500" },
+  { name = "loan_released_at_surrender", account = "20112500" },
+  { name = "loan_released_at_maturity", account = "20112500" },
+  { name = "loan_loss", account = "20512500" },
+]
+
+presentation = [
+  { account = "10411001", statutory = { line = "Premium Income", class = "Revenue" }, gaap = { line = "Premium Revenue", class = "Revenue" } },
+  { account = "10411002", statutory = { line = "Premium Income", class = "Revenue" }, gaap = { line = "Premium Revenue", class = "Revenue" } },
+  { account = "30411001", statutory = { line = "Premium Income", class = "Revenue" }, gaap = { line = "Policyholder Deposits", class = "Liability" } },
+  { account = "30411002", statutory = { line = "Premium Income", class = "Revenue" }, gaap = { line = "Policyholder Deposits", class = "Liability" } },
+  { account = "30417541", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Cost of Insurance Charges", class = "Revenue" } },
+  { account = "30417542", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Policy Charge Income", class = "Revenue" } },
+  { account = "30417545", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Uncollectable Charges Collected", class = "Revenue" } },
+  { account = "40411001", statutory = { line = "Annuity Considerations", class = "Revenue" }, gaap = { line = "Policyholder Deposits", class = "Liability" } },
+  { account = "40417542", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Contract Charge Income", class = "Revenue" } },
+  { account = "40417543", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Surrender Charge Income", class = "Revenue" } },
+  { account = "40417544", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Rider Fee Income", class = "Revenue" } },
+  { account = "40411011", statutory = { line = "Annuity Considerations", class = "Revenue" }, gaap = { line = "Policyholder Deposits", class = "Liability" } },
+  { account = "40417546", statutory = { line = "Policyholder Account Values", class = "Liability" }, gaap = { line = "Surrender Charge Income", class = "Revenue" } },
+  { account = "40517000", statutory = { line = "Annuity and Living Benefits", class = "Expense" }, gaap = { line = "Annuity and Living Benefits", class = "Expense" } },
+  { account = "20214000", basis_only = true, statutory = { line = "Aggregate Reserves for Life Policies", class = "Liability" } },
+  { account = "20214010", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Policyholder Account Balances", class = "Liability" } },
+  { account = "20417541", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Cost of Insurance Charges", class = "Revenue" } },
+  { account = "20417542", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Policy Charge Income", class = "Revenue" } },
+  { account = "20517540", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Interest Credited to Policyholder Account Balances", class = "Expense" } },
+  { account = "20514010", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Side Fund Released", class = "Expense" } },
+  { account = "20417545", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Uncollectable Charges Collected", class = "Revenue" } },
+  { account = "20514011", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Side Fund Deposits", class = "Expense" } },
+  { account = "20214090", statutory = { line = "Side Fund - ISWL", class = "Liability" }, gaap = { line = "Uncollected Side Fund Charges", class = "Liability" } },
+  { account = "20518000", statutory = { line = "Dividends to Policyholders", class = "Expense" } },
+  { account = "20411003", statutory = { line = "Premium Income", class = "Revenue" } },
+  { account = "20518040", statutory = { line = "Interest on Deposit-Type Contract Funds", class = "Expense" } },
+  { account = "20218000", statutory = { line = "Dividends Payable to Policyholders", class = "Liability" } },
+  { account = "20218010", statutory = { line = "Liability for Deposit-Type Contracts", class = "Liability" } },
+  { account = "G44450", basis_only = true, gaap = { line = "Cost of Insurance Charges", class = "Revenue" } },
+  { account = "G44470", basis_only = true, gaap = { line = "Policy Charge Income", class = "Revenue" } },
+  { account = "00214000", basis_only = true, statutory = { line = "Aggregate Reserve for Life Contracts", class = "Liability" } },
+  { account = "00514050", basis_only = true, statutory = { line = "Increase in Aggregate Reserves", class = "Expense" } },
+  { account = "00214001", basis_only = true, gaap = { line = "Future Policy Benefits (GAAP)", class = "Liability" } },
+  { account = "00514051", basis_only = true, gaap = { line = "Change in Future Policy Benefits (GAAP)", class = "Expense" } },
+  { account = "00214002", basis_only = true, tax = { line = "Tax Policy Reserves (IRC §807)", class = "Liability" } },
+  { account = "00514052", basis_only = true, tax = { line = "Change in Tax Policy Reserves", class = "Expense" } },
+  { account = "40214003", basis_only = true, statutory = { line = "Aggregate Reserve for Variable Annuities (AG 43 CTE70)", class = "Liability" } },
+  { account = "40514053", basis_only = true, statutory = { line = "Increase in Variable Annuity Reserves (AG 43 CTE70)", class = "Expense" } },
+  { account = "40214004", basis_only = true, statutory = { line = "Aggregate Reserve for Variable Annuities (AG 43 CTE95)", class = "Liability" } },
+  { account = "40514054", basis_only = true, statutory = { line = "Increase in Variable Annuity Reserves (AG 43 CTE95)", class = "Expense" } },
+  { account = "00413520", statutory = { line = "Realized Derivative Gains (Losses) - Hedging", class = "Revenue" }, gaap = { line = "Realized Derivative Gains (Losses) - Hedging", class = "Revenue" } },
+  { account = "00513520", statutory = { line = "Derivative Transaction and Roll Costs", class = "Expense" }, gaap = { line = "Derivative Transaction and Roll Costs", class = "Expense" } },
+  { account = "00519000", statutory = { line = "Reinsurance Premiums Ceded", class = "Expense" }, gaap = { line = "Reinsurance Premiums Ceded", class = "Expense" } },
+  { account = "00419020", statutory = { line = "Reinsurance Recoveries - Death", class = "Revenue" }, gaap = { line = "Reinsurance Recoveries - Death", class = "Revenue" } },
+  { account = "00419030", statutory = { line = "Reinsurance Recoveries - Surrender", class = "Revenue" }, gaap = { line = "Reinsurance Recoveries - Surrender", class = "Revenue" } },
+  { account = "00419032", statutory = { line = "Reinsurance Recoveries - Maturity", class = "Revenue" }, gaap = { line = "Reinsurance Recoveries - Maturity", class = "Revenue" } },
+  { account = "00419042", statutory = { line = "Ceding Commission Income", class = "Revenue" }, gaap = { line = "Ceding Commission Income", class = "Revenue" } },
+  { account = "00219000", statutory = { line = "Aggregate Reserve for Life Contracts - Ceded", class = "Liability" }, gaap = { line = "Reinsurance Recoverable", class = "Asset" } },
+  { account = "00112090", statutory = { line = "Reinsurance Recoverables", class = "Asset" }, gaap = { line = "Reinsurance Recoverables", class = "Asset" } },
+]
+
+[defaults]
+
+[products.TERM_20]
+kind = "term_life"
+inforce_types = ["TermLife"]
+params = { term_years = 20 }
+valuation_bases = [
+  { name = "best_estimate", assumption_set = "starter_ul_best_estimate" },
+  { name = "statutory", assumption_set = "starter_fixed_statutory" },
+]
+[products.TERM_20.accounts]
+first_year_premium = "10411001"
+renewal_premium = "10411002"
+cash = "00110100"
+PremiumReceived = "00411000"
+DeathClaim = "00516020"
+SurrenderBenefit = "00516530"
+ReserveChange = "00214000"
+reserve_expense = "00514050"
+suspense = "00110190"
+memo_face_amount = "10616020"
+memo_lives_in_force = "10619500"
+
+[products.UL_BASIC]
+kind = "universal_life"
+inforce_types = ["UniversalLife"]
+[products.UL_BASIC.accounts]
+cash = "00110100"
+PremiumReceived = "00411000"
+first_year_premium = "30411001"
+renewal_premium = "30411002"
+DeathClaim = "30516020"
+SurrenderBenefit = "30516530"
+MaturityBenefit = "30516532"
+coi_charge = "30417541"
+interest_credited = "30517540"
+loan_interest = "30412540"
+av_released_at_death = "30514050"
+av_released_at_lapse = "30514050"
+av_released_at_maturity = "30514050"
+expense_charge = "30417542"
+expense_charges = "30417542"
+uncollectable_charges_collected = "30417545"
+acquisition_expense = "30518500"
+maintenance_expense = "30518500"
+suspense = "00110190"
+loan_advanced = "30112500"
+loan_repaid = "30112500"
+loan_released_at_death = "30112500"
+loan_released_at_surrender = "30112500"
+loan_released_at_maturity = "30112500"
+loan_loss = "30512500"
+loan_opening = "30412500"
+
+[alm.accounts]
+cash = "00110100"
+reserve_expense = "00514050"
+gaap_reserve = "00214001"
+gaap_reserve_expense = "00514051"
+tax_reserve = "00214002"
+tax_reserve_expense = "00514052"
+ag43_cte70_reserve = "40214003"
+ag43_cte70_reserve_expense = "40514053"
+ag43_cte95_reserve = "40214004"
+ag43_cte95_reserve_expense = "40514054"
+suspense = "00110190"
+policy_liability = "30214010"
+policy_loan = "30112500"
+block_overhead = "00518500"
+RealizedCapitalGainLoss = "00413500"
+hedge_realized_pnl = "00413520"
+hedge_trading_costs = "00513520"
+ceded_premium = "00519000"
+yrt_premium = "00519000"
+ceded_death_claim = "00419020"
+ceded_surrender = "00419030"
+ceded_maturity_benefit = "00419032"
+ceding_commission = "00419042"
+ceded_reserve_change = "00219000"
+reinsurance_recoverable = "00112090"
+memo_account_value = "30614000"
+memo_lives_in_force = "30619500"
+memo_policy_loan_balance = "30612500"
+memo_face_amount = "30616020"
+memo_surrender_value = "30616530"
+memo_offset = "00619590"

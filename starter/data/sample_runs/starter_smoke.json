@@ -1,0 +1,11 @@
+{
+  "run_name": "starter_smoke",
+  "projection_date": "2026-01-01",
+  "contract_file": "inforce/starter_policies.csv",
+  "projection_months": 12,
+  "asset_model": "bond_portfolio",
+  "parallel": false,
+  "premium_factor": 0.01,
+  "holdings_file": "inforce/starter_holdings.csv",
+  "outer_loop_assumption_bundle": "starter_ul_best_estimate"
+}

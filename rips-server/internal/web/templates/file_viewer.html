@@ -1,0 +1,97 @@
+{{define "title"}}{{.Path}}{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 28px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span>
+        <a href="/catalog">CATALOG</a><span>·</span>
+        <span class="tm-cyan">FILE</span>
+    </div>
+
+    <!-- File header strip -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title" style="gap: 8px; flex-wrap: wrap;">
+                <span class="tm-tag tm-tag-{{if eq .Kind "toml"}}violet{{else if eq .Kind "csv"}}cyan{{else}}slate{{end}}">{{.Kind}}</span>
+                <span class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2); text-transform: none; letter-spacing: 0.04em;">{{.Path}}</span>
+            </div>
+            <div class="tm-panel-right">
+                <a class="tm-btn" href="{{.DownloadURL}}">Download</a>
+            </div>
+        </div>
+        <div class="tm-panel-body" style="padding: 8px 14px; display: flex; gap: 18px; font-family: var(--tm-mono); font-size: 10.5px; color: var(--tm-ink-dim); flex-wrap: wrap;">
+            <span><span class="tm-faint">sha256</span> <span class="tm-mono" title="{{.Hash}}">{{.HashShort}}</span></span>
+            <span><span class="tm-faint">size</span> <span class="tm-mono">{{.SizeBytes}}</span> bytes</span>
+            {{if eq .Kind "csv"}}<span><span class="tm-faint">rows</span> <span class="tm-mono">{{.RowCountTotal}}</span></span>{{end}}
+            {{if .Truncated}}<span class="tm-amber" style="margin-left: auto;">preview · first {{len .CSVRows}} of {{.RowCountTotal}} rows</span>{{end}}
+        </div>
+    </div>
+
+    {{if .TooLarge}}
+    <!-- Oversized file: metadata + download only -->
+    <div class="tm-panel">
+        <div class="tm-panel-body" style="padding: 32px 14px; text-align: center; color: var(--tm-ink-dim);">
+            <div class="small-caps" style="font-size: 13px; margin-bottom: 6px;">file too large to display inline</div>
+            <div style="font-size: 11.5px; max-width: 380px; margin: 0 auto 14px;">
+                Files over 1 MiB are not rendered in-browser. Download the raw bytes if you need to inspect the contents — the SHA-256 above lets you verify byte-identical retrieval.
+            </div>
+            <a class="tm-btn tm-btn-primary" href="{{.DownloadURL}}">Download {{.SizeBytes}} bytes</a>
+        </div>
+    </div>
+
+    {{else if eq .Kind "csv"}}
+    <!-- CSV preview -->
+    <div class="tm-panel">
+        <div class="tm-panel-body" style="padding: 0; overflow-x: auto;">
+            <table class="tm-table" style="margin: 0; min-width: 100%;">
+                {{if .CSVHeader}}
+                <thead>
+                    <tr>
+                        <th class="tm-num" style="width: 56px; color: var(--tm-ink-faint);">#</th>
+                        {{range .CSVHeader}}<th>{{.}}</th>{{end}}
+                    </tr>
+                </thead>
+                {{end}}
+                <tbody>
+                    {{range $i, $row := .CSVRows}}
+                    <tr>
+                        <td class="tm-num tm-mono" style="color: var(--tm-ink-faint); font-size: 10px;">{{add $i 1}}</td>
+                        {{range $row}}<td class="tm-mono" style="font-size: 10.5px;">{{.}}</td>{{end}}
+                    </tr>
+                    {{else}}
+                    <tr><td colspan="999" style="text-align: center; padding: 24px; color: var(--tm-ink-dim);">empty file</td></tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    {{else}}
+    <!-- TOML / other text -->
+    <div class="tm-panel">
+        <div class="tm-panel-body" style="padding: 0;">
+            <pre class="file-viewer-text" style="margin: 0; padding: 12px 14px; font-family: var(--tm-mono); font-size: 11.5px; line-height: 1.5; color: var(--tm-ink-2); overflow-x: auto;">{{range .TextLines}}<span class="file-viewer-line"><span class="file-viewer-num">{{.Num}}</span>{{.Text}}
+</span>{{else}}<span style="color: var(--tm-ink-dim);">empty file</span>{{end}}</pre>
+        </div>
+    </div>
+    {{end}}
+
+</div>
+
+<style>
+.file-viewer-text { white-space: pre; }
+.file-viewer-num {
+    display: inline-block;
+    width: 48px;
+    margin-right: 14px;
+    text-align: right;
+    color: var(--tm-ink-faint);
+    user-select: none;
+    border-right: 1px solid var(--tm-rule);
+    padding-right: 8px;
+}
+.file-viewer-line:hover { background: rgba(255,255,255,0.025); }
+</style>
+
+{{end}}

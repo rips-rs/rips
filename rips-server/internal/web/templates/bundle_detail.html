@@ -1,0 +1,392 @@
+{{define "title"}}Bundle — {{.Bundle.BundleID}}{{end}}
+
+{{/* Status chip: . is a bool — true = engine consumes this section today. */}}
+{{define "statusChip"}}{{if .Consumed}}<span class="tm-tag tm-tag-cyan" title="{{if .Note}}consumed: {{.Note}}{{else}}consumed by the engine projection / reserve path{{end}}">CONSUMED</span>{{else}}<span class="tm-tag tm-tag-amber" title="{{if .Note}}schema-only: {{.Note}}{{else}}parsed and surfaced for audit; not yet honored by the engine{{end}}">SCHEMA-ONLY</span>{{end}}{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 28px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span>
+        <a href="/catalog">CAT</a><span>·</span>
+        <span class="tm-cyan">BUNDLES</span><span>·</span>
+        <span class="tm-mono">{{.Bundle.BundleID}}</span>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 12px;">
+
+        <!-- ── Left rail · bundle list ──────────────────────── -->
+        <div class="tm-panel" style="align-self: start; max-height: calc(100vh - 120px); display: flex; flex-direction: column;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">ASSUMPTION BUNDLES <span class="tm-code">BND</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">{{len .AllBundles}}</span></div>
+            </div>
+            <div style="padding: 8px 10px; border-bottom: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                <form action="/bundles/{{.Bundle.BundleID}}" method="get"
+                      style="display: flex; align-items: center; gap: 6px;">
+                    <span class="tm-mono tm-faint" style="font-size: 10.5px;">⌕</span>
+                    <input type="text" name="q" value="{{.Query}}"
+                           placeholder="filter by bundle id…"
+                           style="flex: 1; background: transparent; border: 1px solid var(--tm-rule); color: var(--tm-ink-2); padding: 3px 8px; font-family: var(--tm-mono); font-size: 11px; outline: none;">
+                </form>
+            </div>
+            <div style="flex: 1; overflow: auto;">
+                {{range .AllBundles}}
+                {{if or (not $.Query) (icontains .BundleID $.Query)}}
+                <a href="/bundles/{{.BundleID}}"
+                   style="display: block; padding: 8px 10px; border-bottom: 1px solid var(--tm-rule); text-decoration: none;
+                          {{if eq .BundleID $.Bundle.BundleID}}background: rgba(76,201,240,0.08); border-left: 2px solid var(--tm-cyan);{{else}}border-left: 2px solid transparent;{{end}}">
+                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                        <span class="tm-mono" style="font-size: 11px; color: {{if eq .BundleID $.Bundle.BundleID}}var(--tm-ink-2){{else}}var(--tm-violet){{end}};">{{.BundleID}}</span>
+                    </div>
+                    <div class="tm-mono tm-faint" style="font-size: 9.5px;">
+                        eff. {{.EffectiveStart}}
+                        {{if .EffectiveEnd}} → {{.EffectiveEnd}}{{end}}
+                    </div>
+                </a>
+                {{end}}
+                {{end}}
+            </div>
+        </div>
+
+        <!-- ── Right pane · detail ──────────────────────────── -->
+        <div class="tm-col" style="gap: 12px;">
+
+            <!-- Identity header -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title" style="gap: 8px;">
+                        <span class="tm-tag tm-tag-violet">BUNDLE</span>
+                        <span class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2); text-transform: none; letter-spacing: 0.04em;">{{.Bundle.BundleID}}</span>
+                    </div>
+                    <div class="tm-panel-right">
+                        <a href="/catalog" class="tm-dim">catalog ›</a>
+                    </div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    {{if .Bundle.Description}}
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--tm-rule); color: var(--tm-ink-2); font-size: 11.5px;">{{.Bundle.Description}}</div>
+                    {{end}}
+                    <div class="tm-kpi-row">
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Discount Mode</div>
+                            <div class="tm-kpi-val" style="font-size: 13px;">{{.Bundle.DiscountMode}}</div>
+                            <div class="tm-kpi-sub">resolved [discount] section</div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Scalar Rate</div>
+                            <div class="tm-kpi-val">{{printf "%.4f" .Bundle.DiscountRate}}</div>
+                            <div class="tm-kpi-sub">commutation proxy</div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Effective From</div>
+                            <div class="tm-kpi-val" style="font-size: 15px;">{{.Bundle.EffectiveStart}}</div>
+                            <div class="tm-kpi-sub">
+                                {{if .Bundle.EffectiveEnd}}until {{.Bundle.EffectiveEnd}}{{else}}open-ended{{end}}
+                            </div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Mortality</div>
+                            <div class="tm-kpi-val" style="font-size: 13px;">{{.Bundle.MortalityTable}}</div>
+                            <div class="tm-kpi-sub">base table</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">METADATA <span class="tm-code">MTA</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div class="detail-grid" style="border: none;">
+                        <div class="detail-item">
+                            <div class="detail-label">File</div>
+                            <div class="detail-value"><a href="/catalog/file?path={{.Bundle.FileName}}" class="tm-cyan">{{.Bundle.FileName}}</a></div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Effective Start</div>
+                            <div class="detail-value">{{.Bundle.EffectiveStart}}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Effective End</div>
+                            <div class="detail-value">{{if .Bundle.EffectiveEnd}}{{.Bundle.EffectiveEnd}}{{else}}<span class="tm-faint">open-ended</span>{{end}}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">File Hash · SHA-256</div>
+                            <div class="detail-value" title="{{.Bundle.FileHash}}"><code class="fingerprint">{{.Bundle.FileHash}}</code></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Discount -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">DISCOUNT <span class="tm-code">DSC</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "discount")}}</div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div class="detail-grid" style="border: none;">
+                        <div class="detail-item">
+                            <div class="detail-label">Mode</div>
+                            <div class="detail-value tm-mono">{{.Bundle.Sections.Discount}}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Scalar Rate (proxy)</div>
+                            <div class="detail-value tm-num">{{printf "%.4f" .Bundle.DiscountRate}}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Earned Rate -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">EARNED RATE <span class="tm-code">ERN</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "earned_rate")}}</div>
+                </div>
+                <div class="tm-panel-body" style="padding: 10px 12px; font-size: 11.5px;">
+                    {{if .Bundle.Sections.EarnedRate}}
+                    <span class="tm-mono">{{.Bundle.Sections.EarnedRate}}</span>
+                    {{else}}
+                    <span class="tm-faint">No override — ALM derives the earned rate from the held portfolio each month.</span>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Inflation -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">INFLATION <span class="tm-code">INF</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "inflation")}}</div>
+                </div>
+                <div class="tm-panel-body" style="padding: 10px 12px; font-size: 11.5px;">
+                    <span class="tm-mono">{{.Bundle.Sections.Inflation}}</span>
+                </div>
+            </div>
+
+            <!-- Mortality -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">MORTALITY <span class="tm-code">MRT</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "mortality")}}</div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div class="detail-grid" style="border: none;">
+                        <div class="detail-item">
+                            <div class="detail-label">Base Table</div>
+                            <div class="detail-value"><a href="/tables/{{.Bundle.Sections.MortalityTable}}" class="tm-mono">{{.Bundle.Sections.MortalityTable}}</a></div>
+                        </div>
+                    </div>
+                    {{if .Bundle.Sections.MortalityAdjustments}}
+                    <table class="tm-table">
+                        <thead><tr><th>Adjustment</th><th>Type</th><th>Detail</th></tr></thead>
+                        <tbody>
+                            {{range .Bundle.Sections.MortalityAdjustments}}
+                            <tr>
+                                <td>{{.Name}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.AdjType}}</td>
+                                <td class="tm-mono">{{.Detail}}</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{else}}
+                    <div style="padding: 10px 12px; color: var(--tm-ink-dim); font-size: 11px;"><span class="small-caps">no adjustments</span></div>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Behavior · Lapse -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">BEHAVIOR · LAPSE <span class="tm-code">LPS</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <!-- Base lapse -->
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--tm-rule); display: flex; align-items: center; justify-content: space-between;">
+                        <span class="tm-mono" style="font-size: 11px;">base table:
+                            {{if .Bundle.Sections.LapseBaseTable}}<a href="/tables/{{.Bundle.Sections.LapseBaseTable}}">{{.Bundle.Sections.LapseBaseTable}}</a>{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.lapse.base")}}
+                    </div>
+                    {{if .Bundle.Sections.LapseBaseAdjustments}}
+                    <table class="tm-table">
+                        <thead><tr><th>Lapse Adjustment</th><th>Type</th><th>Detail</th></tr></thead>
+                        <tbody>
+                            {{range .Bundle.Sections.LapseBaseAdjustments}}
+                            <tr><td>{{.Name}}</td><td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.AdjType}}</td><td class="tm-mono">{{.Detail}}</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{end}}
+                    <!-- Shock -->
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--tm-rule); display: flex; align-items: center; justify-content: space-between;">
+                        <span class="tm-mono" style="font-size: 11px;">shock:
+                            {{if .Bundle.Sections.LapseShock}}{{.Bundle.Sections.LapseShock}}{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.lapse.shock")}}
+                    </div>
+                    <!-- Dynamic -->
+                    <div style="padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                        <span class="tm-mono" style="font-size: 11px; word-break: break-all;">dynamic:
+                            {{if .Bundle.Sections.LapseDynamic}}{{.Bundle.Sections.LapseDynamic}}{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.lapse.dynamic")}}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Behavior · Funding / Withdrawals / Loans -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">BEHAVIOR · FUNDING &amp; UTILIZATION <span class="tm-code">FND</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--tm-rule); display: flex; align-items: center; justify-content: space-between;">
+                        <span class="tm-mono" style="font-size: 11px;">premium funding:
+                            {{if .Bundle.Sections.PremiumFunding}}{{.Bundle.Sections.PremiumFunding}}{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.premium_funding")}}
+                    </div>
+                    <div style="padding: 8px 12px; border-bottom: 1px solid var(--tm-rule); display: flex; align-items: center; justify-content: space-between;">
+                        <span class="tm-mono" style="font-size: 11px;">withdrawals:
+                            {{if .Bundle.Sections.Withdrawals}}{{.Bundle.Sections.Withdrawals}}{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.withdrawals")}}
+                    </div>
+                    <div style="padding: 8px 12px; display: flex; align-items: center; justify-content: space-between;">
+                        <span class="tm-mono" style="font-size: 11px;">loans:
+                            {{if .Bundle.Sections.Loans}}{{.Bundle.Sections.Loans}}{{else}}<span class="tm-faint">none</span>{{end}}
+                        </span>
+                        {{template "statusChip" (index $.SectionStatus "behavior.loans")}}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Expenses -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">EXPENSES <span class="tm-code">EXP</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "expenses")}}</div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    {{if .Bundle.Sections.ExpenseItems}}
+                    <table class="tm-table">
+                        <thead>
+                            <tr><th>Item</th><th class="tm-num">Amount</th><th>Basis</th><th>Timing</th><th>Years</th><th>Defer</th><th>Infl</th></tr>
+                        </thead>
+                        <tbody>
+                            {{range .Bundle.Sections.ExpenseItems}}
+                            <tr>
+                                <td>{{.Name}}</td>
+                                <td class="tm-num">{{.Amount}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.Basis}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.Timing}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.YearRange}}</td>
+                                <td>{{if .Deferrable}}<span class="tm-tag tm-tag-cyan">DAC</span>{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                                <td>{{if .Inflates}}✓{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{else}}
+                    <div style="padding: 10px 12px; color: var(--tm-ink-dim); font-size: 11px;"><span class="small-caps">no expense rows</span></div>
+                    {{end}}
+                    {{if .Bundle.Sections.ExpenseAdjustments}}
+                    <table class="tm-table">
+                        <thead><tr><th>Expense Adjustment</th><th>Type</th><th>Detail</th></tr></thead>
+                        <tbody>
+                            {{range .Bundle.Sections.ExpenseAdjustments}}
+                            <tr><td>{{.Name}}</td><td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.AdjType}}</td><td class="tm-mono">{{.Detail}}</td></tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Commissions -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">COMMISSIONS <span class="tm-code">COM</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "commissions")}}</div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    {{if .Bundle.Sections.CommissionItems}}
+                    <table class="tm-table">
+                        <thead>
+                            <tr><th>Item</th><th class="tm-num">Rate</th><th>Basis</th><th>Years</th><th>Defer</th></tr>
+                        </thead>
+                        <tbody>
+                            {{range .Bundle.Sections.CommissionItems}}
+                            <tr>
+                                <td>{{.Name}}</td>
+                                <td class="tm-num">{{printf "%.4f" .Rate}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.Basis}}</td>
+                                <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.YearRange}}</td>
+                                <td>{{if .Deferrable}}<span class="tm-tag tm-tag-cyan">DAC</span>{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{else}}
+                    <div style="padding: 10px 12px; color: var(--tm-ink-dim); font-size: 11px;"><span class="small-caps">no commission rows</span></div>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Credited Rate -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">CREDITED RATE <span class="tm-code">CRD</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "credited_rate")}}</div>
+                </div>
+                <div class="tm-panel-body" style="padding: 10px 12px; font-size: 11.5px;">
+                    {{if .Bundle.Sections.CreditedRate}}
+                    <span class="tm-mono">{{.Bundle.Sections.CreditedRate}}</span>
+                    <div class="tm-faint" style="margin-top: 4px; font-size: 10px;">Engine currently applies its hardcoded PriorMonthEarned strategy; the guaranteed floor stays on the product TOML.</div>
+                    {{else}}
+                    <span class="tm-faint">No [credited_rate] section.</span>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Index Returns -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">INDEX RETURNS <span class="tm-code">IDX</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "index_returns")}}</div>
+                </div>
+                <div class="tm-panel-body" style="padding: 10px 12px; font-size: 11.5px;">
+                    {{if .Bundle.Sections.IndexReturns}}
+                    <span class="tm-mono">{{.Bundle.Sections.IndexReturns}}</span>
+                    <div class="tm-faint" style="margin-top: 4px; font-size: 10px;">Monthly index returns by policy month for an IUL product's index segments on the current basis; a scenario run reads the scenario's equity path instead.</div>
+                    {{else}}
+                    <span class="tm-faint">No [index_returns] section.</span>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Dividend (spec/par-wl D-8) -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">DIVIDEND <span class="tm-code">DIV</span></div>
+                    <div class="tm-panel-right">{{template "statusChip" (index $.SectionStatus "dividend")}}</div>
+                </div>
+                <div class="tm-panel-body" style="padding: 10px 12px; font-size: 11.5px;">
+                    {{if .Bundle.Sections.Dividend}}
+                    <span class="tm-mono">{{.Bundle.Sections.Dividend}}</span>
+                    <div class="tm-faint" style="margin-top: 4px; font-size: 10px;">A par WL product's spreads below the block's earned rate: the dividend interest rate and the dividend deposits' rate, set at each calendar year end.</div>
+                    {{else}}
+                    <span class="tm-faint">No [dividend] section.</span>
+                    {{end}}
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+{{end}}

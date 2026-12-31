@@ -1,0 +1,26 @@
+case_id = "ref_bond_adv_001"
+version = "v1"
+class = "discounted_bond_cash_flows"
+regime = "adverse"
+title = "2-year 3% semiannual discount bond stressed forced sale at 12% yield and asset bridge"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Par=100000, coupon=3% semiannual ($1500 at m=6,12,18; $101500 at m=24) stressed at 12% yield: df(m)=1.12^(-m/12), MV=84937.33710752083, forced-sale realized_loss=-15062.662892479173, ending_cash=84937.33710752083, reconcile_assets AST-01..03 exceptions=0."
+expected_intermediates = [
+  { id = "stressed_market_value", label = "Stressed bond MV at 12% discount yield", metric_id = "bond_market_value", expected = 84937.33710752083 },
+  { id = "realized_loss_on_forced_sale", label = "Realized loss on forced sale (proceeds - book)", metric_id = "cash_flow", expected = -15062.662892479173 },
+  { id = "reconcile_exceptions", label = "Asset reconciliation exception count", metric_id = "cash_flow", expected = 0.0 },
+]
+expected_finals = [
+  { id = "ending_cash_after_forced_sale", label = "Ending cash proceeds after full forced sale", metric_id = "cash_flow", expected = 84937.33710752083 },
+]
+
+[inputs]
+kind = "discount_sale_and_maturity_bridge"
+par_value = 100000.0
+coupon_rate = 0.03
+remaining_months = 24
+annual_yield = 0.12

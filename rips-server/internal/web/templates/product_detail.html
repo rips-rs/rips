@@ -1,0 +1,50 @@
+{{define "title"}}Product — {{.Product.ID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo; Product
+</div>
+
+<h1>{{.Product.ID}}</h1>
+
+<div class="card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Product ID</dt>
+            <dd class="mono">{{.Product.ID}}</dd>
+        </div>
+        <div>
+            <dt>File</dt>
+            <dd class="mono"><a href="/catalog/file?path=products/{{.Product.FileName}}" class="tm-cyan">{{.Product.FileName}}</a></dd>
+        </div>
+        <div>
+            <dt>File Hash (SHA-256)</dt>
+            <dd class="mono" title="{{.Product.FileHash}}">{{.Product.FileHash}}</dd>
+        </div>
+    </dl>
+</div>
+
+{{if .Lineages}}
+<h2>Lineage Chains</h2>
+<table>
+    <thead>
+        <tr>
+            <th>Basis</th>
+            <th>Base Table</th>
+            <th>Adjustments</th>
+            <th>Fingerprint</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Lineages}}
+        <tr>
+            <td>{{.Basis}}</td>
+            <td><a href="/tables/{{.BaseTableName}}">{{.BaseTableName}}</a></td>
+            <td>{{.AdjustmentCount}}</td>
+            <td class="mono muted" title="{{.FinalFingerprint}}">{{truncHash .FinalFingerprint}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+{{end}}

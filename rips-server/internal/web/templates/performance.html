@@ -1,0 +1,151 @@
+{{define "title"}}Performance{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &nbsp;·&nbsp; Performance
+</div>
+
+<section class="page-hero">
+    <div class="kicker">Throughput &amp; Wall-Clock</div>
+    <h1>Projection Performance</h1>
+    <p class="lede">Per-run throughput and elapsed time across every completed projection, colored by the worker that executed it.</p>
+</section>
+
+{{if not .Jobs}}
+<div class="card">
+    <p class="muted"><em>No completed jobs yet.</em> Performance data appears here once a run finishes.</p>
+</div>
+{{else}}
+
+<div class="chart-container" id="chart-wrap" style="margin:1.5rem 0">
+    <h3>Throughput by Run <span class="muted">(policies per second)</span></h3>
+    <canvas id="chart-throughput"></canvas>
+</div>
+
+<div class="rule-ornament"><span>Run Ledger</span></div>
+<div class="results-scroll">
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Run Name</th>
+            <th>Worker</th>
+            <th>Platform</th>
+            <th class="text-right">Policies</th>
+            <th class="text-right">Elapsed</th>
+            <th class="text-right">Throughput</th>
+            <th>Date</th>
+        </tr>
+    </thead>
+    <tbody>
+    {{range .Jobs}}
+        <tr>
+            <td><a href="/jobs/{{.Job.ID}}">{{if .Job.RunName}}{{deref .Job.RunName}}{{else}}{{.Job.ID}}{{end}}</a></td>
+            <td>{{if .Worker}}{{.Worker.Name}}{{else}}<span class="muted">—</span>{{end}}</td>
+            <td class="mono muted">{{if .Worker}}{{if .Worker.OS}}{{deref .Worker.OS}}{{end}}{{if .Worker.Arch}}/{{deref .Worker.Arch}}{{end}}{{end}}</td>
+            <td class="num">{{if .Job.SuccessfulPolicies}}{{deref .Job.SuccessfulPolicies}}{{else}}—{{end}}</td>
+            <td class="num">{{if .Job.ElapsedMs}}{{formatMs (deref .Job.ElapsedMs)}}{{else}}—{{end}}</td>
+            <td class="num">{{if .Throughput}}{{printf "%.0f" .Throughput}}{{else}}—{{end}}</td>
+            <td class="mono muted">{{formatTime .Job.CreatedAt}}</td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+</div>
+
+<script>
+(function() {
+    var jobs = [
+        {{range .Jobs}}
+        { name: {{if .Job.RunName}}{{deref .Job.RunName}}{{else}}"{{.Job.ID}}"{{end}}, worker: {{if .Worker}}{{.Worker.Name}}{{else}}"—"{{end}}, throughput: {{.Throughput}} },
+        {{end}}
+    ];
+    jobs = jobs.filter(function(j) { return j.throughput > 0; });
+    // Limit to the last 10 runs to maintain readable bar separation
+    jobs = jobs.slice(0, 10);
+    if (jobs.length === 0 || typeof Chart === 'undefined') return;
+
+    // Assign each worker a color from the shared data palette. Workers that
+    // aren't labeled fall back to the accent color.
+    var palette = window.RIPS_PALETTE.data;
+    var workerColors = {};
+    var ci = 0;
+    jobs.forEach(function(j) {
+        if (!workerColors[j.worker]) {
+            workerColors[j.worker] = palette[ci % palette.length];
+            ci++;
+        }
+    });
+
+    // Size the container so each horizontal bar has a comfortable slice of
+    // vertical space, then cap so we don't push other content off the page.
+    // Before this fix, the chart would grow unbounded because its container
+    // was min-height only, making the demo effectively useless for more than
+    // a handful of runs.
+    var wrap = document.getElementById('chart-wrap');
+    var barHeight = 34;
+    var chromeHeight = 96; // h3 + padding + axes
+    var desired = chromeHeight + jobs.length * barHeight;
+    var clamped = Math.max(300, Math.min(640, desired));
+    wrap.style.height = clamped + 'px';
+
+    // If the natural height would have been taller than the cap, make the
+    // wrapper scrollable so every bar is reachable.
+    if (desired > clamped) {
+        wrap.style.overflowY = 'auto';
+        // Give the canvas its full natural height inside the scroll area.
+        var canvas = document.getElementById('chart-throughput');
+        canvas.style.height = (chromeHeight + jobs.length * barHeight) + 'px';
+    }
+
+    new Chart(document.getElementById('chart-throughput'), {
+        type: 'bar',
+        data: {
+            labels: jobs.map(function(j) { return j.name; }),
+            datasets: [{
+                label: 'Throughput (policies/sec)',
+                data: jobs.map(function(j) { return j.throughput; }),
+                backgroundColor: jobs.map(function(j) { return workerColors[j.worker]; }),
+                borderColor: jobs.map(function(j) { return workerColors[j.worker]; }),
+                borderWidth: 0,
+                borderRadius: 4,
+                maxBarThickness: 22,
+            }]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 220 },
+            scales: {
+                x: {
+                    grid: { color: window.RIPS_PALETTE.rule, drawBorder: false },
+                    ticks: { color: window.RIPS_PALETTE.inkDim },
+                    title: {
+                        display: true,
+                        text: 'policies / second',
+                        color: window.RIPS_PALETTE.accent,
+                        font: { family: '"IBM Plex Sans"', size: 10, weight: '500' }
+                    }
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: { color: window.RIPS_PALETTE.ink, autoSkip: false }
+                }
+            },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: function(ctx) {
+                            return jobs[ctx.dataIndex].worker + ' · ' + ctx.raw.toLocaleString() + ' pol/s';
+                        }
+                    }
+                }
+            }
+        }
+    });
+})();
+</script>
+
+{{end}}
+{{end}}

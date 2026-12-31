@@ -1,0 +1,19 @@
+# Pin the Rust toolchain so the local quality gate and CI cannot disagree.
+#
+# Both sides previously floated on "stable" and drifted apart silently: on
+# 2026-09-03 CI failed on clippy::useless_borrows_in_formatting, a lint the
+# local toolchain did not have. Local was 1.96.1; the runner's "stable" had
+# moved to 1.98.0. Nothing was wrong with the code — the two toolchains simply
+# disagreed about what counted as a warning.
+#
+# This file is the single place the version is declared. rustup honors it for
+# every cargo invocation, on a workstation and on a runner alike, so `make lint`
+# means the same thing everywhere.
+#
+# Bumping is deliberate: change the channel, run `make lint`, fix whatever the
+# newer clippy finds, and commit the two together. A new toolchain landing
+# should never be able to turn master red on its own.
+
+[toolchain]
+channel = "1.101.0"
+components = ["rustfmt", "clippy"]

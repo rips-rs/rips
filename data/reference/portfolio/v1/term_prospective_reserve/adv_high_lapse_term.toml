@@ -1,0 +1,31 @@
+case_id = "ref_term_adv_001"
+version = "v1"
+class = "term_prospective_reserve"
+regime = "adverse"
+title = "3-year term projection under adverse 25% annual lapse"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Constant-force monthly decrements q_m=1-(1-0.02)^(1/12), w_m=1-(1-0.25)^(1/12), EOY survivorship ((1-q)(1-w))^y, BOP premiums at v^(y-1), EOP claims at v^y."
+expected_intermediates = [
+  { id = "y1_eop_inforce", label = "Year-1 ending survivorship", metric_id = "inforce_exposure", expected = 0.735 },
+  { id = "y1_death_benefit", label = "Year-1 expected death claims", metric_id = "cash_flow", expected = 1759.7912172306412 },
+  { id = "y3_eop_inforce", label = "Year-3 ending survivorship", metric_id = "inforce_exposure", expected = 0.397065375 },
+]
+expected_finals = [
+  { id = "pv_premiums", label = "Present value of premiums", metric_id = "cash_flow", expected = 5475.0 },
+  { id = "pv_benefits", label = "Present value of death benefits", metric_id = "cash_flow", expected = 3670.42168165248 },
+  { id = "npv", label = "Net present value of premiums minus benefits", metric_id = "statutory_reserve", expected = 1804.57831834752 },
+]
+
+[inputs]
+kind = "term_high_lapse_projection"
+issue_age = 45
+term = 3
+face_amount = 100000.0
+annual_premium = 2500.0
+discount_rate = 0.05
+annual_mortality = 0.02
+annual_lapse = 0.25

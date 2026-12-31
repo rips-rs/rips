@@ -1,0 +1,151 @@
+{{define "title"}}Workers{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &nbsp;·&nbsp; Cluster
+</div>
+
+<section class="page-hero">
+    <div class="kicker">Compute Cluster</div>
+    <h1>Connected Worker Nodes</h1>
+    <p class="lede">Nodes currently connected to the coordinator and listening to receive jobs from the UI. Each worker self-registers and is watched by the heartbeat reaper.</p>
+</section>
+
+{{if not .Workers}}
+<div class="card">
+    <p class="muted"><em>No workers registered.</em> Workers self-register when they connect to the server; start one with <code class="mono">rips-engine serve-worker --port 9090</code>.</p>
+</div>
+{{else}}
+
+<section class="stat-row" aria-label="Cluster summary">
+    <div class="stat-block">
+        <span class="stat-label">Workers Online</span>
+        <span class="stat-value">{{len .Workers}}</span>
+        <span class="stat-sub">nodes registered</span>
+    </div>
+    <div class="stat-block">
+        <span class="stat-label">Total Capacity</span>
+        <span class="stat-value">{{.TotalCapacity}}<span class="stat-unit"> jobs</span></span>
+        <span class="stat-sub">concurrent slots</span>
+    </div>
+    <div class="stat-block">
+        <span class="stat-label">Active Jobs</span>
+        <span class="stat-value">{{.ActiveJobs}}</span>
+        <span class="stat-sub">currently projecting</span>
+    </div>
+    <div class="stat-block">
+        <span class="stat-label">Idle Capacity</span>
+        <span class="stat-value">{{.IdleCapacity}}</span>
+        <span class="stat-sub">available to claim</span>
+    </div>
+</section>
+
+<div class="chart-container" style="margin:1.5rem 0;max-width:600px">
+    <h3>Capacity by Worker</h3>
+    <div style="position:relative; height:220px">
+        <canvas id="chart-capacity"></canvas>
+    </div>
+</div>
+
+<div class="worker-grid">
+{{range .Workers}}
+<div class="worker-card">
+    <div class="worker-header">
+        <strong>{{.Name}}</strong>
+        <span class="badge badge-{{workerBadge .Status}}">{{.Status}}</span>
+    </div>
+    {{if .Hostname}}<div class="worker-meta mono">{{deref .Hostname}}</div>{{end}}
+    <div class="worker-meta">
+        {{if .OS}}{{deref .OS}}{{end}}{{if .Arch}}/{{deref .Arch}}{{end}}
+        {{if .GpuInfo}}
+        <span class="gpu-badge">GPU</span>
+        {{end}}
+    </div>
+    {{if .GpuInfo}}<div class="worker-meta mono" style="font-size: 0.72rem;">{{deref .GpuInfo}}</div>{{end}}
+    <div class="worker-capacity">
+        <div class="capacity-bar">
+            <div class="capacity-fill" style="width: {{capacityPct .}}%"></div>
+        </div>
+        <span class="muted">{{.ActiveJobs}} / {{.Capacity}} jobs</span>
+    </div>
+    {{if .Version}}<div class="worker-meta muted">v{{deref .Version}}</div>{{end}}
+    <div class="worker-meta muted">Registered: {{formatTime .RegisteredAt}}</div>
+    <div class="worker-meta muted">Last heartbeat: {{formatTime .HeartbeatAt}}</div>
+
+    {{if .EngineBuild}}
+    <div class="worker-build" style="margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid var(--tm-rule); font-size: 0.78rem;">
+        <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+            <span class="muted" style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em;">Engine Build</span>
+            {{if .EngineBuild.GitDirty}}<span class="badge badge-amber" style="font-size: 0.65rem;">DIRTY</span>{{end}}
+        </div>
+        <div class="mono" style="font-size: 0.78rem;">v{{.EngineBuild.Version}} · <span title="{{.EngineBuild.GitSHA}}">{{.EngineBuild.GitShort}}</span></div>
+        <div class="muted mono" style="font-size: 0.72rem;">built {{.EngineBuild.BuildTimestamp}}</div>
+        <div class="muted mono" style="font-size: 0.72rem;">{{.EngineBuild.RustcTarget}}</div>
+        {{if .EngineBuild.Features}}<div class="muted mono" style="font-size: 0.72rem;">features: {{range $i, $f := .EngineBuild.Features}}{{if $i}}, {{end}}{{$f}}{{end}}</div>{{end}}
+    </div>
+    {{end}}
+
+    <div class="worker-metrics" id="metrics-{{.ID}}"
+         hx-get="/api/workers/{{.ID}}/metrics"
+         hx-trigger="load, every 10s"
+         hx-swap="innerHTML">
+    </div>
+</div>
+{{end}}
+</div>
+
+<script>
+(function() {
+    var workers = [
+        {{range .Workers}}
+        { name: {{.Name}}, capacity: {{.Capacity}}, active: {{.ActiveJobs}} },
+        {{end}}
+    ];
+    if (workers.length === 0 || typeof Chart === 'undefined') return;
+
+    new Chart(document.getElementById('chart-capacity'), {
+        type: 'bar',
+        data: {
+            labels: workers.map(function(w) { return w.name; }),
+            datasets: [
+                {
+                    label: 'Active',
+                    data: workers.map(function(w) { return w.active; }),
+                    backgroundColor: window.RIPS_PALETTE.accent,
+                    borderWidth: 0,
+                    barThickness: 18
+                },
+                {
+                    label: 'Idle',
+                    data: workers.map(function(w) { return w.capacity - w.active; }),
+                    backgroundColor: window.RIPS_PALETTE.rule,
+                    borderWidth: 0,
+                    barThickness: 18
+                }
+            ]
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 200 },
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: { color: window.RIPS_PALETTE.rule, drawBorder: false },
+                    ticks: { color: window.RIPS_PALETTE.inkDim }
+                },
+                y: {
+                    stacked: true,
+                    grid: { display: false },
+                    ticks: { color: window.RIPS_PALETTE.ink }
+                }
+            },
+            plugins: { legend: { position: 'bottom', labels: { color: window.RIPS_PALETTE.inkDim, boxWidth: 12 } } }
+        }
+    });
+})();
+</script>
+
+{{end}}
+{{end}}

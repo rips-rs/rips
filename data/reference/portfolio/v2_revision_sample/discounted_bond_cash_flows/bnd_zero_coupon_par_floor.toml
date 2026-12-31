@@ -1,0 +1,24 @@
+case_id = "ref_bond_bnd_001"
+version = "v2_revision_sample"
+class = "discounted_bond_cash_flows"
+regime = "boundary"
+title = "Zero-coupon bond 3-year PV and matured par boundary"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Zero-coupon bullet bond par=1000: unchanged from v1 (m=0 MV=1000.0; 36m @ 4% MV=1000/(1.04^3))."
+expected_intermediates = [
+  { id = "matured_par_mv", label = "Market value at maturity boundary (0 months)", metric_id = "bond_market_value", expected = 1000.0 },
+]
+expected_finals = [
+  { id = "zero_coupon_3y_mv", label = "3-year zero-coupon market value", metric_id = "bond_market_value", expected = 888.9963586709148 },
+]
+
+[inputs]
+kind = "zero_coupon_boundary"
+par_value = 1000.0
+coupon_rate = 0.0
+remaining_months = 36
+annual_yield = 0.04

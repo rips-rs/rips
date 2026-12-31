@@ -1,0 +1,101 @@
+[package]
+name = "actuarial-math"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+description = "High-performance actuarial calculations for mortality, interest rates, and life contingent valuations - migrated from actuarial-rs"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+# Parallel processing
+rayon = "1.10"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+
+# CSV parsing for loading mortality tables and yield curves
+csv = "1.4"
+
+# Date/time handling
+chrono = { version = "0.4", features = ["serde"] }
+
+# Matrix operations for copulas and multi-decrement
+nalgebra = "0.35"
+
+# Error handling
+thiserror = "2.0"
+
+# Structured logging
+tracing = "0.1"
+
+# Random number generation for stochastic models
+rand = "0.10"
+rand_chacha = "0.10"
+rand_distr = "0.6"
+
+# Cryptographic hashing for lineage fingerprinting
+sha2 = "0.11"
+hex = "0.4"
+
+# Git operations for version-controlled data sources
+git2 = "0.22"
+
+# Cross-platform directories (home, cache, etc.)
+directories = "6.0"
+
+# TOML parsing for local configuration
+toml = "1.2"
+
+# UUID generation for transaction IDs
+uuid = { version = "1.19", features = ["v4", "serde"] }
+
+# Decimal arithmetic for financial calculations
+rust_decimal = "1.40"
+
+# Pure-Rust deterministic transcendentals across OS/CPU targets (#857)
+libm = "0.2"
+
+# GPU compute for stochastic inner loops
+wgpu = { version = "30", optional = true }
+bytemuck = { version = "1.21", features = ["derive"], optional = true }
+pollster = { version = "1", optional = true }
+
+[dev-dependencies]
+# For testing CSV loading and temporary files
+tempfile = "3.24"
+
+# For benchmarking
+criterion = "0.8"
+
+# Property-based testing
+proptest = "1.8"
+
+[[bench]]
+name = "mortality_performance"
+harness = false
+
+[[bench]]
+name = "interest_performance"
+harness = false
+
+[[bench]]
+name = "parallel_scaling"
+harness = false
+
+[[bench]]
+name = "projection_performance"
+harness = false
+
+[[bench]]
+name = "policy_month_loans"
+harness = false
+
+[[bench]]
+name = "yield_curve_alloc"
+harness = false
+
+[features]
+default = []
+# Enable GPU-accelerated stochastic inner loops via wgpu compute shaders
+gpu = ["wgpu", "bytemuck", "pollster"]

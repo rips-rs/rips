@@ -1,0 +1,41 @@
+{{define "basis_panel"}}
+<div class="card">
+    <h3>{{.Basis.Name}}</h3>
+    <table class="compact-table">
+        <tbody>
+            <tr>
+                <td class="muted">Discount Rate</td>
+                <td class="mono">{{printf "%.4f" .Basis.DiscountRate}}</td>
+            </tr>
+            <tr>
+                <td class="muted">Mortality Table</td>
+                <td><a href="/tables/{{.Basis.MortalityTable}}">{{.Basis.MortalityTable}}</a></td>
+            </tr>
+            <tr>
+                <td class="muted">Lapse Table</td>
+                <td>{{.Basis.LapseDisplay}}</td>
+            </tr>
+            <tr>
+                <td class="muted">Credited Rate</td>
+                <td class="mono">{{.Basis.CreditedRateDisplay}}</td>
+            </tr>
+            <tr>
+                <td class="muted">Adjustment Order</td>
+                <td>{{.Basis.AdjustmentOrder}}</td>
+            </tr>
+            <tr>
+                <td class="muted">Mortality Adjustments</td>
+                <td>{{.Basis.AdjustmentCount}}</td>
+            </tr>
+        </tbody>
+    </table>
+
+    {{if .Lineage}}
+    <div class="mt-1">
+        <dt class="muted">Lineage Fingerprint</dt>
+        <dd class="mono muted" title="{{.Lineage.FinalFingerprint}}">{{truncHash .Lineage.FinalFingerprint}}</dd>
+        <a href="/lineage/{{.Lineage.Group}}/{{.Lineage.Basis}}" class="muted">View full chain &rarr;</a>
+    </div>
+    {{end}}
+</div>
+{{end}}

@@ -1,0 +1,51 @@
+=== RIPS Projection Demo (sync, no DB) ===
+
+Chart of Accounts: 5 accounts (<ms>)
+Block Registry: 2 blocks, 3 rules (<ms>)
+Assumptions: Gompertz mortality table (<ms>)
+Policies: 5 (3 TermLife + 2 WholeLife)
+
+--- Projection Result ---
+Run ID:     <uuid>
+Status:     Completed
+Policies:   5 total, 5 succeeded, 0 failed
+Blocks:     2
+Transactions: 110
+Journal entries: 400
+Time:       <ms>
+
+--- Per-Block Summary ---
+  Block 'TERM': 3 policies, 50 transactions, 200 entries
+  Block 'WL': 2 policies, 60 transactions, 200 entries
+
+--- Sample Transactions (first 3 of 110) ---
+  [1] 2025-01-01 | Period 1 projection | policy=Some("<id>")
+      <id> DR 1200 
+      <id>  CR 1200
+      <id> DR 263.5 
+      <id>  CR 263.5
+  [2] 2026-01-01 | Period 2 projection | policy=Some("<id>")
+      <id> DR 1199.37 
+      <id>  CR 1199.37
+      <id> DR 264.28 
+      <id>  CR 264.28
+  [3] 2027-01-01 | Period 3 projection | policy=Some("<id>")
+      <id> DR 1198.73 
+      <id>  CR 1198.73
+      <id> DR 265.08 
+      <id>  CR 265.08
+
+TransactionRequests (PostgreSQL): 110 (<ms>)
+ClickhouseTransactions:           400 (<ms>)
+
+--- Sample ClickHouse Row ---
+  transaction_id:  <uuid>
+  policy_number:   POL-001
+  product_type:    TERM_20
+  account_code:    A1010
+  account_type:    1
+  debit:           <id> (Decimal128(4))
+  credit:          0 (Decimal128(4))
+  projection_month: 12
+
+=== Done (<ms> total) ===

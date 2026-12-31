@@ -1,0 +1,26 @@
+case_id = "ref_ann_bnd_001"
+version = "v1"
+class = "annuity_guarantees"
+regime = "boundary"
+title = "Deep-in-the-money per-$1 GMMB Black-Scholes guarantee floor"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Black-Scholes (1973) per-$1 GMMB put floor at S=0.50, K=1.0, tau=5, r=4%, q=1.5%, sigma=20%; put-call parity residual = 0."
+expected_intermediates = [
+  { id = "bs_call_price", label = "European call price", metric_id = "statutory_reserve", expected = 0.013130810845146383 },
+  { id = "put_call_parity_residual", label = "Put-call parity residual", metric_id = "statutory_reserve", expected = 0.0 },
+]
+expected_finals = [
+  { id = "gmmb_put_value", label = "GMMB embedded European put value", metric_id = "statutory_reserve", expected = 0.36798982075885184 },
+]
+
+[inputs]
+spot = 0.50
+strike = 1.0
+tau = 5.0
+r = 0.04
+q = 0.015
+sigma = 0.20

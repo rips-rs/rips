@@ -1,0 +1,27 @@
+case_id = "ref_term_bnd_001"
+version = "v1"
+class = "term_prospective_reserve"
+regime = "boundary"
+title = "1-year term zero terminal reserve at issue and maturity boundary"
+license = "MIT"
+provenance = "commutation_hand_derivation"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "1-year term age 40, F=100000, i=5%, q_0=0.002: A_{40:1|}=0.002/1.05, a_dot_0=1, P=F*q_0/1.05=190.47619047619048; net level terminal reserves V_0=0 and V_1=0."
+expected_intermediates = [
+  { id = "net_level_premium_annual", label = "Net level annual premium", metric_id = "cash_flow", expected = 190.47619047619048 },
+  { id = "terminal_reserve_y0", label = "Issue-boundary terminal reserve V_0", metric_id = "statutory_reserve", expected = 0.0 },
+]
+expected_finals = [
+  { id = "terminal_reserve_y1", label = "1-year maturity boundary reserve V_1", metric_id = "statutory_reserve", expected = 0.0 },
+]
+
+[inputs]
+kind = "term_1y_zero_terminal"
+issue_age = 40
+term = 1
+face_amount = 100000.0
+annual_premium = 0.0
+interest = 0.05
+mortality_rates = [0.002]

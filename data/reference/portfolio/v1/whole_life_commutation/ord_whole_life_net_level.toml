@@ -1,0 +1,28 @@
+case_id = "ref_wl_ord_001"
+version = "v1"
+class = "whole_life_commutation"
+regime = "ordinary"
+title = "Whole life net single premium, net level reserve, and CRVM (age 116 to omega=120)"
+license = "MIT"
+provenance = "commutation_hand_derivation"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "4-year horizon to omega=120 with q=[0.10,0.20,0.40,1.00], i=5%, face=1000. Commutation A_x, c0=v*q0, NLP P=A0/a_dot0, CRVM allowance=beta_FPT-c0."
+expected_intermediates = [
+  { id = "nsp_a_x", label = "Whole-life net single premium", metric_id = "statutory_reserve", expected = 862.6960988477023 },
+  { id = "one_year_term_c0", label = "Year-1 term cost c0", metric_id = "cash_flow", expected = 95.23809523809523 },
+  { id = "net_level_premium", label = "Annual net level premium", metric_id = "cash_flow", expected = 299.1959169916703 },
+]
+expected_finals = [
+  { id = "terminal_reserve_y1", label = "Year-1 net level terminal reserve", metric_id = "statutory_reserve", expected = 237.95079204583746 },
+  { id = "terminal_reserve_y2", label = "Year-2 net level terminal reserve", metric_id = "statutory_reserve", expected = 455.0050556117289 },
+  { id = "crvm_reserve_y1", label = "Year-1 CRVM modified reserve", metric_id = "statutory_reserve", expected = -1.1102230246251565e-13 },
+]
+
+[inputs]
+issue_age = 116
+face_amount = 1000.0
+premium_years = 4
+interest = 0.05
+mortality_rates = [0.1, 0.2, 0.4, 1.0]

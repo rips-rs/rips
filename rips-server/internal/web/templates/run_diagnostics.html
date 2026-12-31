@@ -1,0 +1,131 @@
+{{define "title"}}Diagnostics — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    Diagnostics
+</div>
+
+<h1>Per-Policy Diagnostics</h1>
+
+{{if .ThresholdBreaches}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232); background: #fff5f5;">
+    <strong style="color: var(--bad, #c83232);">⚠ Rate threshold(s) exceeded.</strong>
+    The engine's threshold-monitor pass detected {{len .ThresholdBreaches}}
+    categor{{if eq (len .ThresholdBreaches) 1}}y{{else}}ies{{end}} whose
+    diagnostic rate exceeded the configured threshold at run completion.
+    A <code>Critical</code>-severity <code>ThresholdExceeded</code>
+    diagnostic was recorded per breach.
+    <table class="compact-table" style="margin-top: 0.5rem;">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th class="text-right">Count</th>
+                <th class="text-right">Policy-Months</th>
+                <th class="text-right">Observed Rate</th>
+                <th class="text-right">Threshold</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .ThresholdBreaches}}
+            <tr>
+                <td><span class="badge">{{.Category}}</span></td>
+                <td class="mono text-right">{{.Count}}</td>
+                <td class="mono text-right">{{.PolicyMonths}}</td>
+                <td class="mono text-right" style="color: var(--bad, #c83232); font-weight: 600;">{{printf "%.2f%%" (mul100 .Rate)}}</td>
+                <td class="mono text-right">{{printf "%.2f%%" (mul100 .Threshold)}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    Per-policy diagnostics emitted by the engine and ALM orchestrator
+    (negative AV, reserve calc failures, policy step failures, etc.),
+    aggregated to the <code>(block_id, month, category)</code> grain
+    and persisted to ClickHouse at run completion. Each row is a
+    rollup of all diagnostics in the same block-month-category tuple
+    with the highest severity recorded and up to 5 sample policy ids
+    for in-run drill-down. Direction changes have their own dedicated
+    table and viewer at <a href="/runs/{{.RunID}}/direction-changes">/direction-changes</a>.
+</div>
+
+<div style="margin: 1rem 0; display: flex; gap: 0.5rem;">
+    <a href="/runs/{{.RunID}}/diagnostics/patterns" class="btn btn-secondary">Patterns across recent runs &rsaquo;</a>
+</div>
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong> The server could not establish
+    a connection to ClickHouse at startup.
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .Rows}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No persisted diagnostics for this run.</strong>
+    Either the run completed cleanly without any per-policy
+    diagnostics in the persistable categories, or the run pre-dates
+    the diagnostics persistence shipping.
+</div>
+{{else}}
+
+<div class="card">
+    <dl class="detail-grid">
+        <div><dt>Run ID</dt><dd class="mono">{{.RunID}}</dd></div>
+        <div><dt>Total Aggregated Rows</dt><dd>{{len .Rows}}</dd></div>
+        <div>
+            <dt>By Category (sum of counts)</dt>
+            <dd>
+                {{range $k, $v := .CategoryCounts}}
+                <span class="badge mono" title="{{$k}}">{{$k}}: {{$v}}</span>&nbsp;
+                {{end}}
+            </dd>
+        </div>
+        <div>
+            <dt>By Severity (row count)</dt>
+            <dd>
+                {{range $k, $v := .SeverityCounts}}
+                <span class="badge mono">{{$k}}: {{$v}}</span>&nbsp;
+                {{end}}
+            </dd>
+        </div>
+    </dl>
+</div>
+
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Category</th>
+            <th>Severity</th>
+            <th class="text-right">Count</th>
+            <th>Sample policy ids</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Rows}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono">{{.BlockID}}</td>
+            <td><span class="badge">{{.Category}}</span></td>
+            <td><span class="badge mono">{{.Severity}}</span></td>
+            <td class="mono text-right">{{.Count}}</td>
+            <td class="mono">{{.SamplePolicyIDs}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{end}}
+{{end}}

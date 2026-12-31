@@ -1,0 +1,396 @@
+{{define "title"}}Dashboard{{end}}
+
+{{define "content"}}
+<div style="padding: 12px 16px;">
+
+    <!-- ── KPI strip ────────────────────────────────────────── -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">CLUSTER <span class="tm-code">CLS</span></div>
+            <div class="tm-panel-right">
+                {{if gt .KPIs.WorkersOnline 0}}<span class="tm-dot tm-dot-lime"></span>online{{else}}<span class="tm-dot tm-dot-red"></span>offline{{end}}
+            </div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-kpi-row">
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">
+                        Running
+                        {{if gt .KPIs.Running 0}}<span class="tm-dot tm-dot-cyan tm-dot-pulse"></span>{{end}}
+                    </div>
+                    <div class="tm-kpi-val">{{.KPIs.Running}}</div>
+                    <div class="tm-kpi-sub">
+                        {{if gt .KPIs.Queued 0}}<span class="tm-amber">+ {{.KPIs.Queued}} queued</span>{{else}}<span class="tm-faint">queue empty</span>{{end}}
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Workers</div>
+                    <div class="tm-kpi-val">{{.KPIs.WorkersOnline}}<span class="tm-kpi-unit"> / {{.KPIs.WorkersTotal}}</span></div>
+                    <div class="tm-kpi-sub">
+                        {{if gt .KPIs.CapacityTotal 0}}{{.KPIs.CapacityUsed}} / {{.KPIs.CapacityTotal}} slots used{{else}}<span class="tm-faint">no capacity</span>{{end}}
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Failures · 24h</div>
+                    <div class="tm-kpi-val{{if gt .KPIs.Failed24h 0}} tm-neg{{end}}">{{.KPIs.Failed24h}}</div>
+                    <div class="tm-kpi-sub">{{if gt .KPIs.Failed24h 0}}<a href="/runs">review</a>{{else}}<span class="tm-pos">clean</span>{{end}}</div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Catalog</div>
+                    <div class="tm-kpi-val">{{.KPIs.CatalogItems}}</div>
+                    <div class="tm-kpi-sub"><a href="/catalog">browse</a></div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">Actions</div>
+                    <div class="tm-kpi-val" style="font-size: 13px; display: flex; gap: 6px; align-items: center;">
+                        <a href="/jobs/new" class="tm-btn tm-btn-primary">New Run</a>
+                        <a href="/jobs/new-set" class="tm-btn">Run-Set</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Quadrant row 1 · Active Job · Attention ─────────── -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">ACTIVE JOB <span class="tm-code">JOB</span></div>
+                <div class="tm-panel-right">
+                    {{if .ActiveJob}}<span class="tm-dot tm-dot-lime tm-dot-pulse"></span>streaming{{else}}<span class="tm-dot tm-dot-slate"></span>idle{{end}}
+                </div>
+            </div>
+            <div class="tm-panel-body">
+                {{if .ActiveJob}}
+                    {{with .ActiveJob}}
+                    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px;">
+                        <div class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2); font-weight: 600;">
+                            {{if .RunName}}{{deref .RunName}}{{else}}{{.ID}}{{end}}
+                        </div>
+                        <span class="tm-tag tm-tag-cyan">{{.Status}}</span>
+                        <span class="tm-mono tm-dim" style="font-size: 10px; margin-left: auto;">{{.Owner}} · {{.ProjectionDate}}</span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin-bottom: 10px;">
+                        <span class="tm-mono" style="font-size: 12px; color: var(--tm-cyan);">{{$.ActiveProgress}}%</span>
+                        <div class="tm-progress"><div class="tm-progress-fill" style="width: {{$.ActiveProgress}}%;"></div></div>
+                        <span class="tm-mono tm-dim" style="font-size: 10px;">
+                            {{if .PoliciesTotal}}{{.PoliciesCompleted}} / {{deref .PoliciesTotal}} pol{{else if .BlocksTotal}}{{.BlocksCompleted}} / {{deref .BlocksTotal}} blk{{else}}—{{end}}
+                        </span>
+                    </div>
+
+                    <div class="detail-grid" style="border: 1px solid var(--tm-rule);">
+                        <div class="detail-item" style="border-right: 1px solid var(--tm-rule); border-bottom: none;">
+                            <div class="detail-label">Phase</div>
+                            <div class="detail-value">{{if .CurrentPhase}}{{deref .CurrentPhase}}{{else}}—{{end}}</div>
+                        </div>
+                        <div class="detail-item" style="border-right: 1px solid var(--tm-rule); border-bottom: none;">
+                            <div class="detail-label">Worker</div>
+                            <div class="detail-value">{{if $.ActiveWorker}}{{$.ActiveWorker.Name}}{{else}}<span class="tm-faint">unassigned</span>{{end}}</div>
+                        </div>
+                        <div class="detail-item" style="border-right: 1px solid var(--tm-rule); border-bottom: none;">
+                            <div class="detail-label">Elapsed</div>
+                            <div class="detail-value">{{if .ElapsedMs}}{{formatMs (deref .ElapsedMs)}}{{else}}<span class="tm-faint">—</span>{{end}}</div>
+                        </div>
+                        <div class="detail-item" style="border-bottom: none;">
+                            <div class="detail-label">Started</div>
+                            <div class="detail-value">{{if .StartedAt}}{{formatTime (deref .StartedAt)}}{{else}}<span class="tm-faint">—</span>{{end}}</div>
+                        </div>
+                    </div>
+
+                    <div style="margin-top: 10px; display: flex; gap: 6px;">
+                        <a class="tm-btn tm-btn-primary" href="/jobs/{{.ID}}">Open Job</a>
+                        <a class="tm-btn" href="/runs">All Runs</a>
+                    </div>
+                    {{end}}
+                {{else}}
+                    <div style="padding: 20px 4px; text-align: center; color: var(--tm-ink-dim);">
+                        <div style="font-size: 13px; margin-bottom: 6px;">No job currently running.</div>
+                        <div class="small-caps" style="margin-bottom: 12px;">
+                            {{if gt .KPIs.Queued 0}}{{.KPIs.Queued}} queued — waiting on worker capacity{{else}}cluster idle{{end}}
+                        </div>
+                        <a class="tm-btn tm-btn-primary" href="/jobs/new">Submit New Run</a>
+                    </div>
+                {{end}}
+            </div>
+        </div>
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">ATTENTION <span class="tm-code">ATN</span></div>
+                <div class="tm-panel-right">
+                    {{if .Attention}}<span class="tm-mono">{{len .Attention}} item{{if ne (len .Attention) 1}}s{{end}}</span>{{else}}<span class="tm-pos">all clear</span>{{end}}
+                </div>
+            </div>
+            <div class="tm-panel-body tm-flush">
+                {{if .Attention}}
+                    {{range .Attention}}
+                    <a href="{{.Href}}" style="display: grid; grid-template-columns: 18px 72px 1fr 64px; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--tm-rule); font-family: var(--tm-mono); font-size: 11px; color: var(--tm-ink); text-decoration: none;">
+                        <span class="tm-dot tm-dot-{{if eq .Severity "err"}}red{{else if eq .Severity "warn"}}amber{{else}}cyan{{end}}{{if ne .Severity "info"}} tm-dot-pulse{{end}}"></span>
+                        <span class="tm-tag tm-tag-{{if eq .Severity "err"}}red{{else if eq .Severity "warn"}}amber{{else}}cyan{{end}}">{{.Code}}</span>
+                        <div style="min-width: 0;">
+                            <div style="color: var(--tm-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{.Title}}</div>
+                            <div class="tm-dim" style="font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{.Detail}}</div>
+                        </div>
+                        <span class="tm-cyan" style="font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; text-align: right;">{{.Action}} ›</span>
+                    </a>
+                    {{end}}
+                {{else}}
+                    <div style="padding: 32px 16px; text-align: center; color: var(--tm-ink-dim);">
+                        <div class="tm-pos" style="font-size: 14px; margin-bottom: 4px;">▲ No open issues</div>
+                        <div class="small-caps">no failed runs · no offline workers · no stale heartbeats</div>
+                    </div>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Quadrant row 2 · Jobs table · Fan chart placeholder ─ -->
+    <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin-bottom: 10px;">
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">RECENT JOBS <span class="tm-code">JBS</span></div>
+                <div class="tm-panel-right"><a href="/runs" class="tm-dim">all runs ›</a></div>
+            </div>
+            <div class="tm-panel-body tm-flush">
+                <table class="tm-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 18px;"></th>
+                            <th>Run</th>
+                            <th>Owner</th>
+                            <th>Phase</th>
+                            <th class="tm-num">Progress</th>
+                            <th class="tm-num">Policies</th>
+                            <th class="tm-num">Elapsed</th>
+                            <th>Execution</th>
+                            <th>Quality</th>
+                            <th>Publication</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .Jobs}}
+                        <tr>
+                            <td>
+                                <span class="tm-dot tm-dot-{{if eq (string .Status) "running"}}cyan tm-dot-pulse{{else if eq (string .Status) "completed"}}lime{{else if eq (string .Status) "failed"}}red{{else if eq (string .Status) "queued"}}amber{{else}}slate{{end}}"></span>
+                            </td>
+                            <td>
+                                <a href="/jobs/{{.ID}}" class="tm-mono" style="color: var(--tm-cyan);">
+                                    {{if .RunName}}{{deref .RunName}}{{else}}{{.ID}}{{end}}
+                                </a>
+                            </td>
+                            <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{.Owner}}</td>
+                            <td class="tm-mono tm-dim" style="font-size: 10.5px;">{{if .CurrentPhase}}{{deref .CurrentPhase}}{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                            <td class="tm-num">
+                                {{if .PoliciesTotal}}
+                                    {{printf "%d%%" (percentInt .PoliciesCompleted (deref .PoliciesTotal))}}
+                                {{else}}
+                                    <span class="tm-faint">—</span>
+                                {{end}}
+                            </td>
+                            <td class="tm-num">
+                                {{if .SuccessfulPolicies}}{{deref .SuccessfulPolicies}}{{else}}<span class="tm-faint">—</span>{{end}}
+                                {{if .FailedPolicies}}{{if gt (deref .FailedPolicies) 0}}<span class="tm-neg" title="Affected failed (policy, scenario) pairs"> ({{deref .FailedPolicies}} fail)</span>{{end}}{{end}}
+                            </td>
+                            <td class="tm-num">{{if .ElapsedMs}}{{formatMs (deref .ElapsedMs)}}{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                            <td><span class="tm-tag tm-tag-{{if eq (string .Status) "running"}}cyan{{else if eq (string .Status) "completed"}}pos{{else if eq (string .Status) "failed"}}red{{else if eq (string .Status) "queued"}}amber{{else if eq (string .Status) "cancelled"}}slate{{else}}slate{{end}}" title="Execution status">{{.Status}}</span></td>
+                            <td>{{if .ResultQuality}}<span class="tm-tag tm-tag-{{resultQualityTone (deref .ResultQuality)}}" title="Result quality">{{deref .ResultQuality}}</span>{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                            <td>{{if .PublicationEvidenceUnavailable}}<span class="tm-tag tm-tag-slate" title="{{if .AssuranceReason}}{{deref .AssuranceReason}}{{end}}">legacy job: publication evidence unavailable</span>{{else if .PublicationStatus}}<span class="tm-tag tm-tag-{{publicationStatusTone (deref .PublicationStatus)}}" title="Publication status">{{deref .PublicationStatus}}</span>{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="10" style="text-align: center; color: var(--tm-ink-dim); padding: 20px 0;"><em>No runs yet. <a href="/jobs/new">Submit one</a>.</em></td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">SCENARIO FAN <span class="tm-code">FAN</span></div>
+                <div class="tm-panel-right">
+                    {{if .Fan}}<span class="tm-mono tm-faint">{{.Fan.N}} scenarios · terminal AV</span>{{else}}<span class="tm-faint">no scenario run</span>{{end}}
+                </div>
+            </div>
+            {{if .Fan}}
+            <div class="tm-panel-body">
+                <!-- Dense fan panel: 380×200 viewBox with 40px left gutter for percentile ladder. -->
+                <svg viewBox="0 0 380 200" preserveAspectRatio="xMidYMid meet"
+                     role="img" aria-label="Scenario terminal account-value distribution, p5 through p95"
+                     style="width: 100%; height: auto; font-family: var(--tm-mono);">
+                    <!-- Reference line at median (p50) — y scaled to 200 inverted (0 = top). -->
+                    <line x1="40" y1="{{fanY .Fan.P50 .Fan}}" x2="370" y2="{{fanY .Fan.P50 .Fan}}"
+                          stroke="var(--tm-rule-2)" stroke-dasharray="2 3"/>
+
+                    <!-- Percentile band: p5..p95 as a filled region below/above p50.
+                         We approximate by drawing 4 horizontal guides since we only
+                         have a terminal distribution, not per-month paths. Honest. -->
+                    <rect x="40" y="{{fanY .Fan.P95 .Fan}}" width="330"
+                          height="{{fanBandH .Fan.P95 .Fan.P5 .Fan}}"
+                          fill="var(--tm-cyan)" opacity="0.06"/>
+                    <rect x="40" y="{{fanY .Fan.P75 .Fan}}" width="330"
+                          height="{{fanBandH .Fan.P75 .Fan.P25 .Fan}}"
+                          fill="var(--tm-cyan)" opacity="0.10"/>
+
+                    <!-- Sorted scenario polyline: one point per scenario, x along index. -->
+                    <polyline points="{{fanPoints .Fan}}" fill="none"
+                              stroke="var(--tm-cyan)" stroke-width="1.5"
+                              vector-effect="non-scaling-stroke"/>
+
+                    <!-- Percentile markers + ladder labels -->
+                    {{range $tick := fanTicks .Fan}}
+                    <line x1="36" y1="{{$tick.Y}}" x2="40" y2="{{$tick.Y}}" stroke="{{$tick.Color}}" stroke-width="1.25"/>
+                    <text x="34" y="{{$tick.Y}}" text-anchor="end" dominant-baseline="middle"
+                          font-size="8.5" fill="{{$tick.Color}}">{{$tick.Label}}</text>
+                    {{end}}
+
+                    <!-- Median marker line + label -->
+                    <line x1="40" y1="{{fanY .Fan.P50 .Fan}}" x2="370" y2="{{fanY .Fan.P50 .Fan}}"
+                          stroke="var(--tm-violet)" stroke-width="1" opacity="0.4"/>
+                </svg>
+
+                <!-- Percentile readout row -->
+                <div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px 10px; margin-top: 10px; font-family: var(--tm-mono); font-size: 10px;">
+                    <div><span class="tm-faint">p5</span> <span class="tm-neg">{{fanFmt .Fan.P5}}</span></div>
+                    <div><span class="tm-faint">p25</span> <span class="tm-amber">{{fanFmt .Fan.P25}}</span></div>
+                    <div><span class="tm-faint">p50</span> <span class="tm-cyan">{{fanFmt .Fan.P50}}</span></div>
+                    <div><span class="tm-faint">p75</span> <span class="tm-lime">{{fanFmt .Fan.P75}}</span></div>
+                    <div><span class="tm-faint">p95</span> <span class="tm-pos">{{fanFmt .Fan.P95}}</span></div>
+                </div>
+
+                <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--tm-rule); padding-top: 8px; font-family: var(--tm-mono); font-size: 10px; color: var(--tm-ink-dim); flex-wrap: wrap;">
+                    <span class="small-caps">sampled from</span>
+                    {{if .Fan.JobID}}<a href="/jobs/{{.Fan.JobID}}" class="tm-mono tm-cyan" title="Open job detail">{{if .Fan.RunName}}{{.Fan.RunName}}{{else}}{{.Fan.RunID}}{{end}}</a>{{else}}<span class="tm-mono tm-faint" title="No matching job row — manifest only">{{if .Fan.RunName}}{{.Fan.RunName}}{{else}}{{.Fan.RunID}}{{end}}</span>{{end}}
+                    {{if gt (len .FanOptions) 1}}
+                    <form method="get" action="/" style="margin-left: auto; display: flex; align-items: center; gap: 4px;">
+                        <span class="small-caps tm-faint">switch</span>
+                        <select name="fan" onchange="this.form.submit()" class="tm-input" style="font-family: var(--tm-mono); font-size: 10px; padding: 2px 6px; max-width: 220px;">
+                            {{range .FanOptions}}
+                            <option value="{{.RunID}}"{{if .IsSelected}} selected{{end}}>{{if .RunName}}{{.RunName}}{{else}}{{.RunID}}{{end}} · {{.ScenarioCount}}n</option>
+                            {{end}}
+                        </select>
+                    </form>
+                    {{end}}
+                </div>
+            </div>
+            {{else}}
+            <div class="tm-panel-body" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; color: var(--tm-ink-dim); text-align: center;">
+                <svg width="200" height="110" viewBox="0 0 200 110" style="margin-bottom: 8px;" aria-hidden="true">
+                    <path d="M 0 60 Q 50 54 100 46 T 200 28" fill="none" stroke="var(--tm-cyan)" stroke-width="1.25" opacity="0.6"/>
+                    <path d="M 0 60 Q 50 58 100 53 T 200 42" fill="none" stroke="var(--tm-violet)" stroke-width="1" opacity="0.4"/>
+                    <path d="M 0 60 Q 50 64 100 69 T 200 80" fill="none" stroke="var(--tm-amber)" stroke-width="1" opacity="0.4"/>
+                    <path d="M 0 60 Q 50 70 100 80 T 200 98" fill="none" stroke="var(--tm-neg)" stroke-width="1.25" opacity="0.5"/>
+                    <line x1="0" y1="60" x2="200" y2="60" stroke="var(--tm-rule-2)" stroke-dasharray="2 3"/>
+                </svg>
+                <div class="small-caps">no completed scenario run</div>
+                <div style="font-size: 11px; margin-top: 4px; max-width: 240px;">
+                    Submit a scenario job to populate this panel. The fan shows the terminal-value distribution across all scenarios with p5/p25/p50/p75/p95 markers.
+                </div>
+            </div>
+            {{end}}
+        </div>
+    </div>
+
+    <!-- ── Quadrant row 3 · Workers · Recent events ─────────── -->
+    <div style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px;">
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">WORKERS <span class="tm-code">WRK</span></div>
+                <div class="tm-panel-right"><a href="/workers" class="tm-dim">detail ›</a></div>
+            </div>
+            <div class="tm-panel-body tm-flush">
+                <table class="tm-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 18px;"></th>
+                            <th>Name</th>
+                            <th>Host · Arch</th>
+                            <th>GPU</th>
+                            <th>Build</th>
+                            <th class="tm-num">Load</th>
+                            <th class="tm-num">Ping</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {{range .Workers}}
+                        <tr>
+                            <td>
+                                <span class="tm-dot tm-dot-{{if eq (string .Status) "online"}}{{if ge .ActiveJobs .Capacity}}amber{{else}}lime{{end}}{{else if eq (string .Status) "draining"}}amber{{else}}slate{{end}}"></span>
+                            </td>
+                            <td class="tm-mono" style="color: var(--tm-cyan);">{{.Name}}</td>
+                            <td class="tm-mono tm-dim" style="font-size: 10.5px;">
+                                {{if .Hostname}}{{deref .Hostname}}{{else}}—{{end}}
+                                <span class="tm-faint">·
+                                    {{if .OS}}{{deref .OS}}/{{end}}{{if .Arch}}{{deref .Arch}}{{else}}—{{end}}
+                                </span>
+                            </td>
+                            <td class="tm-mono" style="font-size: 10.5px; color: {{if .GpuInfo}}var(--tm-violet){{else}}var(--tm-ink-faint){{end}};">
+                                {{if .GpuInfo}}{{deref .GpuInfo}}{{else}}—{{end}}
+                            </td>
+                            <td class="tm-mono" style="font-size: 10.5px; white-space: nowrap;">
+                                {{if .EngineBuild}}
+                                    {{if .EngineBuild.GitDirty}}
+                                    <span class="tm-amber" title="Worker built from a dirty working tree — uncommitted changes were present at compile time. Build is unreproducible.{{"\n"}}Full SHA: {{.EngineBuild.GitSHA}}{{"\n"}}Built: {{.EngineBuild.BuildTimestamp}}{{"\n"}}rustc: {{.EngineBuild.RustcVersion}}">{{.EngineBuild.GitShort}} *</span>
+                                    {{else}}
+                                    <span class="tm-cyan" title="Full SHA: {{.EngineBuild.GitSHA}}{{"\n"}}Built: {{.EngineBuild.BuildTimestamp}}{{"\n"}}rustc: {{.EngineBuild.RustcVersion}}">{{.EngineBuild.GitShort}}</span>
+                                    {{end}}
+                                {{else}}
+                                <span class="tm-faint" title="Worker registered without build info. Likely an older worker process; restart to pick up the version.">—</span>
+                                {{end}}
+                            </td>
+                            <td class="tm-num" style="width: 140px;">
+                                <div style="display: inline-flex; align-items: center; gap: 6px;">
+                                    <div class="tm-progress" style="width: 64px;">
+                                        <div class="tm-progress-fill" style="width: {{percentInt .ActiveJobs .Capacity}}%;"></div>
+                                    </div>
+                                    <span class="tm-mono" style="font-size: 10px; color: var(--tm-ink-dim);">{{.ActiveJobs}} / {{.Capacity}}</span>
+                                </div>
+                            </td>
+                            <td class="tm-num tm-mono" style="font-size: 10.5px; color: var(--tm-ink-dim);">
+                                {{heartbeatAge .HeartbeatAt}}
+                            </td>
+                            <td><span class="tm-tag tm-tag-{{if eq (string .Status) "online"}}pos{{else if eq (string .Status) "draining"}}amber{{else}}red{{end}}">{{.Status}}</span></td>
+                        </tr>
+                        {{else}}
+                        <tr><td colspan="8" style="text-align: center; color: var(--tm-ink-dim); padding: 20px 0;"><em>No workers registered.</em></td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">RECENT EVENTS <span class="tm-code">EVT</span></div>
+                <div class="tm-panel-right">
+                    <span class="tm-faint">{{len .RecentEvents}}</span>
+                </div>
+            </div>
+            <div class="tm-panel-body tm-flush">
+                {{if .RecentEvents}}
+                <div class="tm-log">
+                    {{range .RecentEvents}}
+                    <div class="tm-log-row">
+                        <span class="tm-log-t">{{formatTime .When}}</span>
+                        <span class="tm-log-lvl tm-log-lvl-{{.Level}}">{{if eq .Level "error"}}ERR{{else if eq .Level "warn"}}WRN{{else}}INF{{end}}</span>
+                        <span class="tm-log-src">{{.Src}}</span>
+                        <span class="tm-log-msg">{{.Msg}}</span>
+                    </div>
+                    {{end}}
+                </div>
+                {{else}}
+                <div style="padding: 32px 16px; text-align: center; color: var(--tm-ink-dim); font-size: 11px;">
+                    <span class="small-caps">no recent job transitions</span>
+                </div>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+    <div style="margin-top: 18px;"></div>
+</div>
+{{end}}

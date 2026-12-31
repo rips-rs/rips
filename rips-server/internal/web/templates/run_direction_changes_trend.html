@@ -1,0 +1,114 @@
+{{define "title"}}Trend: {{.BlockID}} / month {{.Month}} / {{.Kind}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.BaseRunID}}">{{.BaseRunID}}</a> &rsaquo;
+    <a href="/runs/{{.BaseRunID}}/direction-changes">Direction Changes</a> &rsaquo;
+    Trend
+</div>
+
+<h1>Direction-Change Trend</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    Magnitude history for a single <code>(block_id, month, kind)</code>
+    natural key across recent runs. Each point is the
+    <code>percentage_change</code> recorded by that run's direction-change
+    detector. The current run's data point (when present in the trend) is
+    rendered larger so you can see whether the magnitude is an outlier
+    versus a recurring pattern.
+</div>
+
+<div class="card" style="margin-bottom: 1rem;">
+    <dl class="detail-grid">
+        <div><dt>Block</dt><dd class="mono">{{.BlockID}}</dd></div>
+        <div><dt>Month</dt><dd class="mono">{{.Month}}</dd></div>
+        <div><dt>Kind</dt><dd><span class="badge mono">{{.Kind}}</span></dd></div>
+        <div><dt>Occurrences</dt><dd>{{len .Points}}</dd></div>
+    </dl>
+</div>
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong> The server could not establish
+    a connection to ClickHouse at startup. Direction-change history requires
+    ClickHouse — set the <code>CLICKHOUSE_*</code> environment variables and
+    restart.
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .Points}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No history found.</strong> No direction-change events match
+    the supplied <code>block</code> + <code>month</code> + <code>kind</code>
+    triple in ClickHouse. Either the natural key is wrong (check the
+    URL params) or the run that emitted it predates direction-change
+    persistence.
+</div>
+{{else}}
+
+<div class="card" style="margin-bottom: 1rem; padding: 1rem;">
+    <svg width="720" height="120" viewBox="0 0 720 120" style="display: block; margin: 0 auto;" role="img" aria-label="Sparkline of direction-change magnitude across runs">
+        {{if ge .ZeroLineY 0.0}}
+        <line x1="10" y1="{{printf "%.2f" .ZeroLineY}}" x2="710" y2="{{printf "%.2f" .ZeroLineY}}"
+              stroke="#bbb" stroke-dasharray="3,3" stroke-width="1"/>
+        {{end}}
+
+        {{/* Polyline through every data point. */}}
+        <polyline fill="none" stroke="var(--accent, #2266cc)" stroke-width="1.5" points="{{range .Plot}}{{printf "%.2f,%.2f " .X .Y}}{{end}}"/>
+
+        {{/* Plot points; current-run point gets a larger radius. */}}
+        {{range .Plot}}
+        {{if .IsCurrent}}
+        <circle cx="{{printf "%.2f" .X}}" cy="{{printf "%.2f" .Y}}" r="5" fill="var(--accent, #2266cc)" stroke="#fff" stroke-width="2">
+            <title>this run — {{printf "%+.2f%%" (mul100 .PctValue)}}</title>
+        </circle>
+        {{else}}
+        <circle cx="{{printf "%.2f" .X}}" cy="{{printf "%.2f" .Y}}" r="2.5" fill="var(--accent, #2266cc)">
+            <title>{{.RunID}} — {{printf "%+.2f%%" (mul100 .PctValue)}}</title>
+        </circle>
+        {{end}}
+        {{end}}
+    </svg>
+    <div class="form-hint" style="text-align: center; margin-top: 0.5rem;">
+        Y-axis: {{printf "%+.2f%%" (mul100 .MinPct)}} (low) to {{printf "%+.2f%%" (mul100 .MaxPct)}} (high).
+        X-axis: oldest run on the left, newest on the right.
+        {{if ge .CurrentRunPos 0}}The larger filled circle is the run you arrived from.{{end}}
+    </div>
+</div>
+
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Run</th>
+            <th class="text-right">%Δ</th>
+            <th class="text-right">Prev → New</th>
+            <th>Detail</th>
+            <th>Inserted</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range $i, $p := .Points}}
+        <tr {{if eq $i $.CurrentRunPos}}class="row-highlight" style="background: var(--accent-soft, #f0f6ff);"{{end}}>
+            <td class="mono">{{add $i 1}}</td>
+            <td class="mono"><a href="/runs/{{$p.RunID}}/direction-changes">{{$p.RunID}}</a></td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 $p.PercentageChange)}}</td>
+            <td class="mono text-right">
+                {{if and $p.PrevValue $p.NewValue}}{{printf "%.4f" (deref $p.PrevValue)}} → {{printf "%.4f" (deref $p.NewValue)}}{{else}}&mdash;{{end}}
+            </td>
+            <td>{{$p.Detail}}</td>
+            <td class="mono">{{$p.InsertTime.Format "2006-01-02 15:04"}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{end}}
+{{end}}

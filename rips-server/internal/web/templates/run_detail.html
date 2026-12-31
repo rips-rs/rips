@@ -1,0 +1,254 @@
+{{define "title"}}Run — {{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &nbsp;·&nbsp; <a href="/runs">Runs</a> &nbsp;·&nbsp; Detail
+</div>
+
+<section class="page-hero">
+    <div class="kicker">Run Manifest &nbsp;·&nbsp; <span class="badge badge-{{.Run.Status}}">{{.Run.Status}}</span></div>
+    <h1>{{if .Run.RunName}}{{.Run.RunName}}{{else}}Run {{.Run.RunID}}{{end}}</h1>
+    <p class="lede">Canonical record of inputs, hashes, and lineage fingerprints for this projection — reproducible down to the bit.</p>
+</section>
+
+<dl class="detail-grid">
+    <div>
+        <dt>Run ID</dt>
+        <dd class="mono">{{.Run.RunID}}</dd>
+    </div>
+    <div>
+        <dt>Projection Start</dt>
+        <dd class="mono">{{.Run.ProjectionStartDate}}</dd>
+    </div>
+    <div>
+        <dt>Created</dt>
+        <dd class="mono">{{.Run.CreatedAt}}</dd>
+    </div>
+    <div>
+        <dt>Policies</dt>
+        <dd class="num">{{.Run.TotalPolicies}}</dd>
+    </div>
+    <div>
+        <dt>Blocks Processed</dt>
+        <dd class="num">{{.Run.BlocksProcessed}}</dd>
+    </div>
+    <div>
+        <dt>Elapsed</dt>
+        <dd class="mono">{{formatRunMs .Run.ElapsedMs}}</dd>
+    </div>
+</dl>
+
+<div style="margin: 1.5rem 0 2.5rem">
+    <a href="/runs/{{.Run.RunID}}/verify" class="btn">Verify Inputs</a>
+    <a href="/runs/{{.Run.RunID}}/assurance" class="btn btn-secondary">Assurance</a>
+    {{if .Run.HasMonthlyData}}<a href="/runs/{{.Run.RunID}}/results" class="btn btn-secondary">View Results</a>{{end}}
+    {{if or .Run.HasAuditData .Run.HasTraceData}}<a href="/runs/{{.Run.RunID}}/audit" class="btn btn-secondary">View Audit</a>{{end}}
+    {{if .Run.HasTraceData}}<a href="/runs/{{.Run.RunID}}/trace" class="btn btn-secondary">View Trace</a>{{end}}
+    <a href="/runs/{{.Run.RunID}}/direction-changes" class="btn btn-secondary">Direction Changes</a>
+    <a href="/runs/{{.Run.RunID}}/ledger" class="btn btn-secondary">Ledger</a>
+    <a href="/runs/{{.Run.RunID}}/diagnostics" class="btn btn-secondary">Diagnostics</a>
+    <form method="post" action="/runs/{{.Run.RunID}}/replay-trace" style="display: inline-flex; gap: 0.4rem; align-items: center; margin-left: 0.5rem;">
+        <input type="text" name="policy_id" placeholder="Policy ID" required style="width: 8rem; padding: 0.35rem 0.5rem;">
+        <button type="submit" class="btn btn-secondary">Trace this policy</button>
+    </form>
+</div>
+
+{{if .ClickHouseWarnings}}
+<div class="alert alert-warning" role="status" style="margin: 0 0 1.5rem; padding: 0.75rem 1rem; border-left: 3px solid #d97706; background: rgba(217, 119, 6, 0.08);">
+    <strong>Some ClickHouse sections could not be loaded:</strong>
+    <ul style="margin: 0.35rem 0 0 1.25rem; padding: 0;">
+        {{range .ClickHouseWarnings}}<li>{{.}}</li>{{end}}
+    </ul>
+</div>
+{{end}}
+
+{{if or .Run.OuterLoopBundle .Run.BasisBundles}}
+<div class="rule-ornament"><span>Discounting &amp; Bundles</span></div>
+<p class="muted" style="margin-top: -0.25rem;">The assumption bundles this run resolved, and the <span class="mono">[discount]</span> mode each applied. Spot-rate-curve discounting shows as <span class="mono">constant_curve(...)</span>, <span class="mono">curves_per_step(...)</span>, or <span class="mono">derive_from_yield(...)</span>; a flat scalar shows as <span class="mono">flat(rate)</span>.</p>
+{{if .Run.OuterLoopBundle}}
+<h3 class="muted">Outer Loop (per product)</h3>
+<table class="compact-table">
+    <thead><tr><th>Product</th><th>Bundle</th><th>Effective</th><th>Discount Mode</th><th>Earned-Rate Mode</th><th>Selected Via</th><th>Source</th></tr></thead>
+    <tbody>
+        {{range $product, $b := .Run.OuterLoopBundle}}
+        <tr>
+            <td class="mono">{{$product}}</td>
+            <td class="mono"><a href="/bundles/{{$b.BundleID}}">{{$b.BundleID}}</a></td>
+            <td class="mono muted">{{$b.EffectiveStart}}{{if $b.EffectiveEnd}} → {{$b.EffectiveEnd}}{{else}} → open-ended{{end}}</td>
+            <td class="mono" title="resolved [discount] section">{{$b.DiscountMode}}</td>
+            <td class="mono muted" title="resolved [earned_rate] section">{{if $b.EarnedRateMode}}{{$b.EarnedRateMode}}{{else}}—{{end}}</td>
+            <td class="mono" title="how the engine chose this product's outer bundle">
+                {{if eq $b.OuterLoopSource "explicit"}}explicit override
+                {{else if eq $b.OuterLoopSource "product_best_estimate"}}best-estimate default
+                {{else if eq $b.OuterLoopSource "product_statutory_fallback"}}statutory fallback
+                {{else}}<span class="muted">—</span>{{end}}
+            </td>
+            <td class="mono muted" {{if $b.SourcePath}}title="{{$b.SourcePath}}"{{end}}>{{$b.SourceTag}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+{{if .Run.BasisBundles}}
+<table class="compact-table">
+    <thead><tr><th>Product</th><th>Basis</th><th>Bundle</th><th>Effective</th><th>Discount Mode</th><th>Earned-Rate Mode</th><th>Source</th></tr></thead>
+    <tbody>
+        {{range $product, $bases := .Run.BasisBundles}}
+        {{range $basis, $b := $bases}}
+        <tr>
+            <td class="mono">{{$product}}</td>
+            <td>{{$basis}}</td>
+            <td class="mono"><a href="/bundles/{{$b.BundleID}}">{{$b.BundleID}}</a></td>
+            <td class="mono muted">{{$b.EffectiveStart}}{{if $b.EffectiveEnd}} → {{$b.EffectiveEnd}}{{end}}</td>
+            <td class="mono" title="resolved [discount] section">{{$b.DiscountMode}}</td>
+            <td class="mono muted" title="resolved [earned_rate] section">{{if $b.EarnedRateMode}}{{$b.EarnedRateMode}}{{else}}—{{end}}</td>
+            <td class="mono muted">{{$b.SourceTag}}</td>
+        </tr>
+        {{end}}
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+{{end}}
+
+{{if .Run.ReinvestmentModes}}
+<div class="rule-ornament"><span>Reinvestment</span></div>
+<p class="muted" style="margin-top: -0.25rem;">The reinvestment strategy that governed each block's bond-portfolio asset model (<span class="mono">[reinvestment]</span> run-config section). <span class="mono">legacy_threshold</span> is the pre-feature fixed-threshold behavior.</p>
+<table class="compact-table">
+    <thead><tr><th>Block</th><th>Strategy</th></tr></thead>
+    <tbody>
+        {{range $key, $label := .Run.ReinvestmentModes}}
+        <tr>
+            <td class="mono">{{$key}}</td>
+            <td class="mono" title="resolved [reinvestment] strategy">{{$label}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+
+{{if .Run.PhnyFlags}}
+<div class="rule-ornament"><span>AG 53 PHNY Review</span></div>
+<p class="muted" style="margin-top: -0.25rem;">Reinvestment asset classes that crossed an AG 53 <strong>Projected High Net Yield</strong> review threshold at run setup (net spread &gt; 3% for non-equity-like classes; all-in net yield &gt; 7% for equity-like). These are review triggers — the run proceeds, but the assumed yields require documented rationale that asset risk is appropriately reflected.</p>
+<table class="compact-table">
+    <thead><tr><th>Group / Class @ Tenor</th><th>Crossing</th></tr></thead>
+    <tbody>
+        {{range $key, $crossing := .Run.PhnyFlags}}
+        <tr>
+            <td class="mono">{{$key}}</td>
+            <td class="mono" title="AG 53 review threshold crossing">{{$crossing}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+
+{{if .BlockReserves}}
+<div class="rule-ornament"><span>Reserves by Basis</span></div>
+<p class="muted" style="margin-top: -0.25rem;">Per basis, summed across blocks. A month is <strong>fired</strong> when the inner loop struck it, <strong>carried</strong> when it comes from the last firing's path × actual in force, <strong>held</strong> when the path had no value for it and the last one is held flat, <strong>struck</strong> when the basis is computed outside the carry (a reported max or its parts, a block stochastic reserve, a schedule) and has no movement split. The true-up at a firing is the fired value less what the path expected, as a share of the reserve.</p>
+<table class="compact-table">
+    <thead><tr><th>Basis</th><th>Months</th><th>Fired</th><th>Carried</th><th>Held</th><th>Struck</th><th>Latest reserve</th><th>Largest true-up</th></tr></thead>
+    <tbody>
+        {{range .BlockReserves}}
+        <tr>
+            <td class="mono">{{.Basis}}</td>
+            <td class="mono">{{.Months}}</td>
+            <td class="mono">{{.FiredMonths}}</td>
+            <td class="mono">{{.CarriedMonths}}</td>
+            <td class="mono">{{.HeldMonths}}</td>
+            <td class="mono">{{.StruckMonths}}</td>
+            <td class="mono">{{formatMoney .Latest}}</td>
+            <td class="mono muted">{{if .Firings}}{{printf "%.2f" .LargestTrueUpPct}} % at month {{.LargestTrueUpMonth}}{{else}}—{{end}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{range .BlockReserves}}{{if .Firings}}
+<details>
+    <summary class="mono">{{.Basis}} · firings and true-ups</summary>
+    <table class="compact-table">
+        <thead><tr><th>Month</th><th>Reserve</th><th>True-up</th><th>% of reserve</th></tr></thead>
+        <tbody>
+            {{range .Firings}}
+            <tr>
+                <td class="mono">{{.Month}}</td>
+                <td class="mono">{{formatMoney .Reserve}}</td>
+                <td class="mono">{{formatMoney .TrueUp}}</td>
+                <td class="mono muted">{{printf "%.2f" .TrueUpPct}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</details>
+{{end}}{{end}}
+{{end}}
+
+{{if .ScenarioReserves}}
+<div class="rule-ornament"><span>Scenario-Based Reserve (CALM / SBA)</span></div>
+<p class="muted" style="margin-top: -0.25rem;">Computed <strong>candidate</strong> reserves — the present value of each block's net liability cash-flow tail at the binding prescribed adverse net earned rate (the closed-form CALM / Bermuda SBA short-cut), unfolding across the valuation dates. Whether this is the <em>binding</em> reserve is decided downstream; it does not alter the projected reserves.</p>
+{{range .ScenarioReserves}}
+<h4 class="mono" style="margin-bottom: 0.25rem;">{{.BlockID}} · {{.Name}} <span class="muted">({{.ConsumptionMode}})</span>{{if .AnyTruncated}} <span style="color:#b8860b; font-size:0.8em;" title="PV truncated at the projection horizon — the liability did not run off within the projected months; extend the projection for a complete value">⚠ truncated</span>{{end}}</h4>
+<table class="compact-table">
+    <thead><tr><th>Valuation Month</th><th>Reserve</th><th>Binding Scenario</th><th>R_base</th></tr></thead>
+    <tbody>
+        {{range .Rows}}
+        <tr>
+            <td class="mono">{{.ValuationMonth}}</td>
+            <td class="mono">{{formatMoney .ReserveValue}}</td>
+            <td class="mono muted">{{if .BindingScenario}}{{.BindingScenario}}{{else}}—{{end}}</td>
+            <td class="mono muted">{{if eq .ConsumptionMode "adjustment_top_up"}}{{formatMoney .RBase}}{{else}}—{{end}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+{{end}}
+
+{{if .Run.ProductHashes}}
+<div class="rule-ornament"><span>Product Hashes</span></div>
+<table class="compact-table">
+    <thead><tr><th>Product</th><th>SHA-256</th></tr></thead>
+    <tbody>
+        {{range $k, $v := .Run.ProductHashes}}
+        <tr><td>{{$k}}</td><td class="mono muted">{{$v}}</td></tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+
+{{if .Run.AssumptionHashes}}
+<div class="rule-ornament"><span>Assumption Hashes</span></div>
+<table class="compact-table">
+    <thead><tr><th>Group</th><th>SHA-256</th></tr></thead>
+    <tbody>
+        {{range $k, $v := .Run.AssumptionHashes}}
+        <tr><td>{{$k}}</td><td class="mono muted">{{$v}}</td></tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+
+{{if .Run.RateTableHashes}}
+<div class="rule-ornament"><span>Rate Table Hashes</span></div>
+<table class="compact-table">
+    <thead><tr><th>File</th><th>SHA-256</th></tr></thead>
+    <tbody>
+        {{range $k, $v := .Run.RateTableHashes}}
+        <tr><td class="mono">{{$k}}</td><td class="mono muted">{{$v}}</td></tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+
+{{if .Run.LineageFingerprints}}
+<div class="rule-ornament"><span>Lineage Fingerprints</span></div>
+<table class="compact-table">
+    <thead><tr><th>Group:Basis</th><th>Fingerprint</th></tr></thead>
+    <tbody>
+        {{range $k, $v := .Run.LineageFingerprints}}
+        <tr><td>{{$k}}</td><td class="mono muted">{{$v}}</td></tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}
+{{end}}

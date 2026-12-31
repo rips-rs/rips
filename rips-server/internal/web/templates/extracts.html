@@ -1,0 +1,232 @@
+{{define "title"}}Extracts{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 28px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span>
+        <span class="tm-cyan">EXTRACTS</span>
+        {{if .Selected}}<span>·</span><span class="tm-mono">#{{.Selected}}</span>{{end}}
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 12px;">
+
+        <!-- ── Left rail · extract list ─────────────────────── -->
+        <div class="tm-panel" style="align-self: start; max-height: calc(100vh - 120px); display: flex; flex-direction: column;">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">EXTRACTS <span class="tm-code">EXT</span></div>
+                <div class="tm-panel-right"><span class="tm-faint">{{len .Extracts}}</span></div>
+            </div>
+            <div style="padding: 8px 10px; border-bottom: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                <form action="/extracts" method="get" style="display: flex; align-items: center; gap: 6px;">
+                    {{if .Selected}}<input type="hidden" name="id" value="{{.Selected}}">{{end}}
+                    <span class="tm-mono tm-faint" style="font-size: 10.5px;">⌕</span>
+                    <input type="text" name="q" value="{{.Query}}" placeholder="filter by name…"
+                           style="flex: 1; background: transparent; border: 1px solid var(--tm-rule); color: var(--tm-ink-2); padding: 3px 8px; font-family: var(--tm-mono); font-size: 11px; outline: none;">
+                </form>
+            </div>
+            <div style="flex: 1; overflow: auto;">
+                {{if not .Extracts}}
+                <div style="padding: 24px 14px; text-align: center; color: var(--tm-ink-dim); font-size: 11px;">
+                    <div class="small-caps" style="margin-bottom: 4px;">no inforce loads</div>
+                    <div>Register a row in <code>inforce_loads</code> to see it here.</div>
+                </div>
+                {{else}}
+                {{range .Extracts}}
+                {{if or (not $.Query) (icontains .Name $.Query)}}
+                <a href="/extracts?id={{.LoadID}}"
+                   style="display: block; padding: 8px 10px; border-bottom: 1px solid var(--tm-rule); text-decoration: none;
+                          {{if eq (string .LoadID) $.Selected}}background: rgba(76,201,240,0.08); border-left: 2px solid var(--tm-cyan);{{else}}border-left: 2px solid transparent;{{end}}">
+                    <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 3px;">
+                        <span class="tm-mono" style="font-size: 9.5px; color: var(--tm-ink-faint); border: 1px solid var(--tm-rule-2); padding: 0 4px; border-radius: 2px;">#{{.LoadID}}</span>
+                        <span class="tm-mono" style="font-size: 11px; color: {{if eq (string .LoadID) $.Selected}}var(--tm-ink-2){{else}}var(--tm-cyan){{end}};">{{.Name}}</span>
+                    </div>
+                    <div class="tm-mono tm-faint" style="font-size: 9.5px;">
+                        {{if .Period}}{{.Period}} · {{end}}{{.ValuationDate.Format "2006-01-02"}} · {{.RecordCount}} recs
+                    </div>
+                </a>
+                {{end}}
+                {{end}}
+                {{end}}
+            </div>
+        </div>
+
+        <!-- ── Right pane · detail ─────────────────────────── -->
+        <div class="tm-col" style="gap: 12px;">
+
+            {{if not .Selected}}
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">SELECT AN EXTRACT <span class="tm-code">EXT</span></div>
+                </div>
+                <div class="tm-panel-body" style="padding: 28px 20px; text-align: center; color: var(--tm-ink-dim);">
+                    <div class="small-caps" style="margin-bottom: 6px;">Catalog view</div>
+                    <div style="font-size: 12px; max-width: 560px; margin: 0 auto;">
+                        Extracts map 1:1 to <code>inforce_loads</code> rows — each is a named snapshot of policy data
+                        keyed to a valuation date. Pick one from the left to see its block breakdown and consumers.
+                    </div>
+                </div>
+            </div>
+            {{else if not .DetailLoad}}
+            <div class="tm-panel">
+                <div class="tm-panel-body" style="padding: 28px 20px; text-align: center; color: var(--tm-ink-dim);">
+                    <div class="small-caps" style="margin-bottom: 6px;">extract not found</div>
+                    <div style="font-size: 12px;">No inforce_loads row with id <code>{{.Selected}}</code>. <a href="/extracts">Clear selection</a>.</div>
+                </div>
+            </div>
+            {{else}}
+
+            <!-- Identity header -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title" style="gap: 8px;">
+                        <span class="tm-tag tm-tag-cyan">EXTRACT</span>
+                        <span class="tm-mono" style="font-size: 9.5px; color: var(--tm-ink-faint); border: 1px solid var(--tm-rule-2); padding: 0 5px; border-radius: 2px;">#{{.DetailLoad.LoadID}}</span>
+                        <span class="tm-mono" style="font-size: 13px; color: var(--tm-ink-2); text-transform: none; letter-spacing: 0.04em;">{{.DetailLoad.Name}}</span>
+                    </div>
+                    <div class="tm-panel-right">
+                        <span class="tm-mono">{{.DetailLoad.ValuationDate.Format "2006-01-02"}}</span>
+                    </div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div class="tm-kpi-row">
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Policies</div>
+                            <div class="tm-kpi-val">{{.DetailLoad.RecordCount}}</div>
+                            <div class="tm-kpi-sub">rows in inforce_policies</div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Product Types</div>
+                            <div class="tm-kpi-val">{{len .DetailLoad.ProductCounts}}</div>
+                            <div class="tm-kpi-sub">blocks represented</div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Valuation Date</div>
+                            <div class="tm-kpi-val" style="font-size: 15px;">{{.DetailLoad.ValuationDate.Format "2006-01-02"}}</div>
+                            <div class="tm-kpi-sub">as-of</div>
+                        </div>
+                        <div class="tm-kpi">
+                            <div class="tm-kpi-label">Created</div>
+                            <div class="tm-kpi-val" style="font-size: 13px;">{{.DetailLoad.CreatedAt.Format "2006-01-02"}}</div>
+                            <div class="tm-kpi-sub">{{.DetailLoad.CreatedAt.Format "15:04:05 MST"}}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Metadata -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">METADATA <span class="tm-code">MTA</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    <div class="detail-grid" style="border: none;">
+                        <div class="detail-item">
+                            <div class="detail-label">Load ID</div>
+                            <div class="detail-value">#{{.DetailLoad.LoadID}}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Name</div>
+                            <div class="detail-value">{{.DetailLoad.Name}}</div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Source System</div>
+                            <div class="detail-value">
+                                {{if .DetailLoad.SourceSystem}}{{deref .DetailLoad.SourceSystem}}{{else}}<span class="tm-faint">—</span>{{end}}
+                            </div>
+                        </div>
+                        <div class="detail-item">
+                            <div class="detail-label">Description</div>
+                            <div class="detail-value" style="white-space: normal;">
+                                {{if .DetailLoad.Description}}{{deref .DetailLoad.Description}}{{else}}<span class="tm-faint">—</span>{{end}}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Block breakdown -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">BLOCK BREAKDOWN <span class="tm-code">BLK</span></div>
+                    <div class="tm-panel-right"><span class="tm-faint">by product_type</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    {{if .DetailLoad.ProductCounts}}
+                    <table class="tm-table">
+                        <thead>
+                            <tr>
+                                <th>Product Type</th>
+                                <th>Family</th>
+                                <th class="tm-num">Policies</th>
+                                <th class="tm-num">Share</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{range .DetailLoad.ProductCounts}}
+                            <tr>
+                                <td>
+                                    {{if .ProductType}}
+                                    <a href="/blocks?id={{.ProductType}}" class="tm-mono tm-cyan">{{.ProductType}}</a>
+                                    {{else}}<span class="tm-faint tm-mono">(unclassified)</span>{{end}}
+                                </td>
+                                <td><span class="tm-tag tm-tag-{{if eq (productFamily .ProductType) "Life"}}cyan{{else if eq (productFamily .ProductType) "Annuity"}}magenta{{else if eq (productFamily .ProductType) "External"}}slate{{else}}violet{{end}}">{{productFamily .ProductType}}</span></td>
+                                <td class="tm-num">{{.Count}}</td>
+                                <td class="tm-num">{{printf "%d%%" (percentInt .Count $.DetailLoad.RecordCount)}}</td>
+                                <td>{{if .ProductType}}<a href="/blocks?id={{.ProductType}}" class="tm-btn" style="padding: 2px 8px; font-size: 9.5px;">Block ›</a>{{end}}</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{else}}
+                    <div style="padding: 16px; text-align: center; color: var(--tm-ink-dim); font-size: 11.5px;">
+                        <span class="small-caps">no policies registered against this load</span>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+
+            <!-- Consumers · runs referencing this load -->
+            <div class="tm-panel">
+                <div class="tm-panel-head">
+                    <div class="tm-panel-title">CONSUMERS <span class="tm-code">CON</span></div>
+                    <div class="tm-panel-right"><span class="tm-faint">runs that loaded this snapshot</span></div>
+                </div>
+                <div class="tm-panel-body tm-flush">
+                    {{if .DetailRuns}}
+                    <table class="tm-table">
+                        <thead>
+                            <tr>
+                                <th>Run</th>
+                                <th>Projection Date</th>
+                                <th>Status</th>
+                                <th class="tm-num">Policies</th>
+                                <th class="tm-num">Elapsed</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {{range .DetailRuns}}
+                            <tr>
+                                <td>{{if .JobID}}<a href="/jobs/{{.JobID}}" class="tm-mono tm-cyan">{{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}</a>{{else}}<span class="tm-mono tm-faint" title="No matching job row — manifest only">{{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}</span>{{end}}</td>
+                                <td class="tm-mono">{{.Run.ProjectionStartDate}}</td>
+                                <td><span class="tm-tag tm-tag-{{if eq .Run.Status "completed"}}pos{{else if eq .Run.Status "failed"}}red{{else}}slate{{end}}">{{.Run.Status}}</span></td>
+                                <td class="tm-num">{{.Run.TotalPolicies}}</td>
+                                <td class="tm-num">{{if gt .Run.ElapsedMs 0}}{{formatRunMs .Run.ElapsedMs}}{{else}}—{{end}}</td>
+                            </tr>
+                            {{end}}
+                        </tbody>
+                    </table>
+                    {{else}}
+                    <div style="padding: 16px; text-align: center; color: var(--tm-ink-dim); font-size: 11.5px;">
+                        <span class="small-caps">no runs reference this extract by name</span>
+                    </div>
+                    {{end}}
+                </div>
+            </div>
+
+            {{end}}{{/* end Selected */}}
+        </div>
+    </div>
+</div>
+{{end}}

@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RIPS · Terminal Dashboard · Redesign</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="components/terminal.css">
+<style>
+  html, body { height: 100%; margin: 0; background: #e7e4dd; }
+  .v-root {
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column;
+    /* Explicit fixed background so artboard content doesn't bleed to DC */
+    background: var(--tm-bg);
+  }
+  /* Tweaks panel */
+  .tw-panel {
+    position: fixed; right: 18px; bottom: 18px;
+    width: 260px;
+    background: #111418;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-top: 2px solid #4cc9f0;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11px;
+    color: #d7dde5;
+    z-index: 9999;
+    box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+    display: none;
+  }
+  .tw-panel.open { display: block; }
+  .tw-panel h4 {
+    margin: 0; padding: 8px 12px;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em;
+    color: #4cc9f0; border-bottom: 1px solid rgba(255,255,255,0.08);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .tw-panel h4 button {
+    background: transparent; color: #7a8599; border: none; cursor: pointer; font-family: inherit; font-size: 11px;
+  }
+  .tw-row { padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .tw-row label { display: block; font-size: 9.5px; letter-spacing: 0.1em; text-transform: uppercase; color: #7a8599; margin-bottom: 4px; }
+  .tw-row .opts { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tw-row .opts button {
+    flex: 1; background: transparent; color: #d7dde5; border: 1px solid rgba(255,255,255,0.1);
+    padding: 4px 6px; font-family: inherit; font-size: 10px; cursor: pointer; text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .tw-row .opts button.active { background: rgba(76,201,240,0.14); border-color: #4cc9f0; color: #4cc9f0; }
+</style>
+</head>
+<body>
+<div id="root" style="width:100vw;height:100vh;"></div>
+<div id="tweaks" class="tw-panel">
+  <h4>Tweaks <button id="tw-close">×</button></h4>
+  <div class="tw-row">
+    <label>Layout</label>
+    <div class="opts" id="tw-layout">
+      <button data-val="standard" class="active">Standard</button>
+      <button data-val="quadrant">Quadrant</button>
+      <button data-val="stacked">Stacked</button>
+    </div>
+  </div>
+  <div class="tw-row">
+    <label>Apply to focused artboard only</label>
+    <div style="color: #525a69; font-size: 9.5px; letter-spacing: 0.05em;">Open an artboard fullscreen (↗ icon) to see layout change live.</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="components/shared.jsx"></script>
+<script type="text/babel" src="components/data.jsx"></script>
+<script type="text/babel" src="components/dashboard.jsx"></script>
+<script type="text/babel" src="components/job-detail.jsx"></script>
+<script type="text/babel" src="components/blocks.jsx"></script>
+<script type="text/babel" src="components/extracts.jsx"></script>
+<script type="text/babel" src="components/recipes.jsx"></script>
+<script type="text/babel" src="components/lineage.jsx"></script>
+<script type="text/babel" src="components/trace.jsx"></script>
+<script type="text/babel" src="components/archive.jsx"></script>
+<script type="text/babel" src="components/newjob.jsx"></script>
+
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "layout": "quadrant"
+}/*EDITMODE-END*/;
+
+function App() {
+  const [layout, setLayout] = React.useState(TWEAK_DEFAULTS.layout || 'standard');
+
+  // Persist to host
+  const setLayoutPersist = (v) => {
+    setLayout(v);
+    window.parent?.postMessage({ type: '__edit_mode_set_keys', edits: { layout: v } }, '*');
+  };
+
+  React.useEffect(() => {
+    const panel = document.getElementById('tweaks');
+    const close = document.getElementById('tw-close');
+    const btns = document.querySelectorAll('#tw-layout button');
+    const onMsg = (e) => {
+      const d = e.data || {};
+      if (d.type === '__activate_edit_mode') panel.classList.add('open');
+      if (d.type === '__deactivate_edit_mode') panel.classList.remove('open');
+    };
+    window.addEventListener('message', onMsg);
+    window.parent?.postMessage({ type: '__edit_mode_available' }, '*');
+
+    close.onclick = () => panel.classList.remove('open');
+    btns.forEach(b => {
+      b.onclick = () => {
+        btns.forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        setLayoutPersist(b.dataset.val);
+      };
+    });
+    // Reflect initial
+    btns.forEach(b => { b.classList.toggle('active', b.dataset.val === layout); });
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  return (
+    <DesignCanvas>
+      <DCSection id="dashboard" title="RIPS Terminal · Dashboard"
+        subtitle="V2 · Balanced · Mixed Type. Dockable panels · cmd-K · fan-chart signature. Open fullscreen (↗) to interact.">
+        <DCArtboard id="v2" label="Dashboard · 1440×900" width={1440} height={900}>
+          <div className="v-root" data-screen-label="01 Dashboard">
+            <Dashboard layout={layout} />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="jobdetail" label="Job Detail · 1440×1100" width={1440} height={1100}>
+          <div className="v-root" data-screen-label="02 Job Detail">
+            <JobDetailView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="blocks" label="Blocks · 1440×1000" width={1440} height={1000}>
+          <div className="v-root" data-screen-label="03 Blocks">
+            <BlocksView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="extracts" label="Extracts · 1440×1000" width={1440} height={1000}>
+          <div className="v-root" data-screen-label="04 Extracts">
+            <ExtractsView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="recipes" label="Recipes · 1440×1000" width={1440} height={1000}>
+          <div className="v-root" data-screen-label="05 Recipes">
+            <RecipesView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="lineage" label="Lineage · 1440×1100" width={1440} height={1100}>
+          <div className="v-root" data-screen-label="06 Lineage">
+            <LineageView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="trace" label="Trace · Commit Ledger · 1440×1100" width={1440} height={1100}>
+          <div className="v-root" data-screen-label="07 Trace">
+            <TraceView layout="ledger" />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="archive" label="Archive · 1440×1100" width={1440} height={1100}>
+          <div className="v-root" data-screen-label="08 Archive">
+            <ArchiveView />
+          </div>
+        </DCArtboard>
+        <DCArtboard id="newjob" label="New Job · 1440×1100" width={1440} height={1100}>
+          <div className="v-root" data-screen-label="09 New Job">
+            <NewJobView />
+          </div>
+        </DCArtboard>
+      </DCSection>
+    </DesignCanvas>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

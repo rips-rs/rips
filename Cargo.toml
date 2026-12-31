@@ -1,0 +1,75 @@
+[workspace]
+members = [
+    ".",
+    "insurance-core",
+    "actuarial-math",
+    "flexible-engine",
+    "demo",
+]
+default-members = [
+    ".",
+    "insurance-core",
+    "actuarial-math",
+    "flexible-engine",
+    "demo",
+]
+resolver = "3"
+
+[package]
+name = "rips"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+# Phase 0 of the engine build-info plan: bake git SHA, dirty flag,
+# build timestamp, rustc version, and target triple into the binary
+# at compile time. See build.rs for the full provenance set.
+build = "build.rs"
+
+[[bin]]
+name = "rips-data"
+path = "src/bin/rips-data.rs"
+
+[[bin]]
+name = "rips-engine"
+path = "src/bin/rips-engine/main.rs"
+
+[dependencies]
+toml = "1.2"
+# Local dependencies
+insurance-core = { path = "insurance-core" }
+actuarial-math = { path = "actuarial-math" }
+flexible-engine = { path = "flexible-engine" }
+
+# Database connectivity
+tokio-postgres = { version = "0.7", features = ["with-chrono-0_4", "with-uuid-1", "with-serde_json-1"] }
+tokio = { version = "1.49", features = ["rt", "rt-multi-thread", "macros", "net", "sync", "io-util"] }
+# ClickHouse read for the procured-GOES scenario source (goes-scenario-source).
+clickhouse = { version = "0.15", features = ["uuid", "chrono"] }
+
+# Core types your system needs
+uuid = { version = "1.19", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+rust_decimal = { version = "1.40", features = ["serde"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+
+# Configuration and environment
+dotenvy = "0.15"
+anyhow = "1.0"
+
+# Logging
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# CLI
+clap = { version = "4", features = ["derive", "env"] }
+
+# HTTP for reserve dispatch (worker server)
+axum = "0.8"
+
+[features]
+default = []
+gpu = ["actuarial-math/gpu", "insurance-core/gpu"]
+
+[dev-dependencies]
+tempfile = "3.24"

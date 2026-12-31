@@ -1,0 +1,8 @@
+ Block 'TERM': 3 policies, 50 transactions, 200 entries
+ Block 'WL': 2 policies, 60 transactions, 200 entries
+Blocks: 2
+Journal entries: 400
+Policies: 5 (3 TermLife + 2 WholeLife)
+Policies: 5 total, 5 succeeded, 0 failed
+Status: Completed
+Transactions: 110

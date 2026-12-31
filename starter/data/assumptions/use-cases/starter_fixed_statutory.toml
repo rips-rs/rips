@@ -1,0 +1,13 @@
+bundle_id       = "starter_fixed_statutory"
+effective_start = "2025-01-01"
+description     = "Synthetic clean-room fixed statutory basis (4% flat, synth_mort)."
+
+[discount]
+rate = 0.04
+
+[inflation]
+mode = "Flat"
+rate = 0.0
+
+[mortality]
+table = "synth_mort"

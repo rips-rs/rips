@@ -1,0 +1,70 @@
+{{define "title"}}System Errors{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    System Errors
+</div>
+
+<h1>System Errors</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    System-level errors captured from HTTP handler panics, 5xx responses,
+    template render failures, worker registration failures, the stale-worker
+    reaper, and the aggregation/prune subsystems. Use <code>component</code>
+    and <code>source</code> filters to scope the view to a specific subsystem.
+</div>
+
+{{if .Unavailable}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>Error history is temporarily unavailable (ClickHouse unreachable).</strong>
+    The server log contains the same information. Errors are captured even when
+    this page cannot reach ClickHouse.
+</div>
+{{else if not .Rows}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No errors found.</strong>
+    No system errors match the current filter. This is the expected state for a
+    healthy server.
+</div>
+{{else}}
+
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th>Occurred At</th>
+            <th>Component</th>
+            <th>Source</th>
+            <th>Severity</th>
+            <th>Message</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Rows}}
+        <tr>
+            <td class="mono">{{formatTime .OccurredAt}}</td>
+            <td><span class="badge mono">{{.Component}}</span></td>
+            <td><span class="badge mono">{{.Source}}</span></td>
+            <td>
+                {{if eq .Severity "critical"}}
+                <span class="badge mono" style="background: var(--bad, #c83232); color: #fff;">{{.Severity}}</span>
+                {{else if eq .Severity "error"}}
+                <span class="badge mono" style="background: var(--warning, #c47800); color: #fff;">{{.Severity}}</span>
+                {{else if eq .Severity "warning"}}
+                <span class="badge mono" style="background: var(--warning-light, #f5c518); color: #333;">{{.Severity}}</span>
+                {{else}}
+                <span class="badge mono">{{.Severity}}</span>
+                {{end}}
+            </td>
+            <td class="mono" title="{{.Message}}">
+                {{if gt (len .Message) 200}}{{truncate .Message 200}}&hellip;{{else}}{{.Message}}{{end}}
+            </td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{end}}
+{{end}}

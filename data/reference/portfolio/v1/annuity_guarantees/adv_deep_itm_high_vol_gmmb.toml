@@ -1,0 +1,26 @@
+case_id = "ref_ann_adv_001"
+version = "v1"
+class = "annuity_guarantees"
+regime = "adverse"
+title = "Deep-ITM high-volatility 5-year GMMB Black-Scholes put guarantee"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-15"
+effective_date = "2026-12-15"
+derivation_notes = "Black-Scholes (1973) per-$1 notional adverse stress S=0.60, K=1.0, tau=5, r=2%, q=1%, sigma=45% verifying deep-ITM put-call parity."
+expected_intermediates = [
+  { id = "bs_call_price", label = "European call price", metric_id = "statutory_reserve", expected = 0.1434014360118294 },
+  { id = "put_call_parity_residual", label = "Put-call parity residual", metric_id = "statutory_reserve", expected = 0.0 },
+]
+expected_finals = [
+  { id = "gmmb_put_value", label = "GMMB embedded deep-ITM European put value", metric_id = "statutory_reserve", expected = 0.4775011993473605 },
+]
+
+[inputs]
+spot = 0.60
+strike = 1.0
+tau = 5.0
+r = 0.02
+q = 0.01
+sigma = 0.45

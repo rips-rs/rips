@@ -1,0 +1,32 @@
+case_id = "ref_ul_bnd_001"
+version = "v1"
+class = "sequential_ul_values"
+regime = "boundary"
+title = "Universal Life charge exhaustion floors interest & surrender value at zero"
+license = "MIT"
+provenance = "independent_spreadsheet_formula"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Opens with $50 AV, deducts $40 fee -> $10 left, NAAR=99990, COI=49.995 -> shortfall=39.995 and admin AV=-39.995; interest & surrender value floor at 0.0 before month-2 termination."
+expected_intermediates = [
+  { id = "m1_coi_shortfall", label = "Month-1 uncollected COI shortfall", metric_id = "cash_flow", expected = 39.995 },
+  { id = "m1_interest_credited", label = "Month-1 interest credited (floored)", metric_id = "cash_flow", expected = 0.0 },
+  { id = "m1_eom_av", label = "Month-1 admin ending AV deficit", metric_id = "account_value", expected = -39.995 },
+]
+expected_finals = [
+  { id = "m1_surrender_value", label = "Month-1 surrender value floored at zero", metric_id = "account_value", expected = 0.0 },
+  { id = "m1_eom_inforce", label = "Month-1 inforce prior to month-2 lapse", metric_id = "inforce_exposure", expected = 1.0 },
+]
+
+[inputs]
+kind = "ul_floor_boundary"
+issue_age = 45
+face_amount = 100000.0
+initial_premium = 50.0
+annual_premium = 0.0
+premium_mode = 12
+monthly_policy_fee = 40.0
+annual_coi_per_1000 = 6.0
+credited_rate_annual = 0.04
+max_months = 3

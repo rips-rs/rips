@@ -1,0 +1,184 @@
+{{define "title"}}Direction Changes — Compare ({{.BaseRunID}}){{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.BaseRunID}}">{{.BaseRunID}}</a> &rsaquo;
+    <a href="/runs/{{.BaseRunID}}/direction-changes">Direction Changes</a> &rsaquo;
+    Compare
+</div>
+
+<h1>Direction-Change Comparison</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    Diffs the direction-change events from two runs. Events are matched on
+    <code>(block_id, month, kind)</code>: the same triple firing in both runs
+    is "shifted" if its magnitude differs; everything else lands in the
+    "only in A" or "only in B" buckets. Largest magnitude shifts are
+    surfaced first — they're the events that most warrant a "what
+    changed?" investigation.
+</div>
+
+<form method="get" action="/runs/{{.BaseRunID}}/direction-changes/compare" class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <label for="other-run">Compare base run <code>{{.BaseRunID}}</code> against:</label>
+    <select id="other-run" name="other" required>
+        <option value="">— pick a run —</option>
+        {{range .AllRuns}}
+        <option value="{{.ID}}" {{if eq .ID $.OtherRunID}}selected{{end}}>{{.Name}} ({{.ID}})</option>
+        {{end}}
+    </select>
+    <button type="submit" class="btn">Compare</button>
+</form>
+
+{{if eq (len .AllRuns) 0}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No other runs available to compare against.</strong>
+    The catalog needs at least one other run before comparison is meaningful.
+</div>
+{{end}}
+
+{{if not .Available}}
+{{if eq .OtherRunID ""}}
+{{/* No second run picked yet — picker is shown above; nothing else to render. */}}
+{{else}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong> Comparison requires reading the
+    persisted direction-change history from ClickHouse. Set
+    <code>CLICKHOUSE_URL</code> / <code>CLICKHOUSE_USERNAME</code> /
+    <code>CLICKHOUSE_PASSWORD</code> in the server's environment, restart,
+    and refresh.
+</div>
+{{end}}
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if .Diff}}
+
+<div class="card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Base Run (A)</dt>
+            <dd class="mono">{{.BaseRunID}}</dd>
+        </div>
+        <div>
+            <dt>Other Run (B)</dt>
+            <dd class="mono">{{.OtherRunID}}</dd>
+        </div>
+        <div>
+            <dt>Only in A</dt>
+            <dd>{{len .Diff.OnlyInA}}</dd>
+        </div>
+        <div>
+            <dt>Only in B</dt>
+            <dd>{{len .Diff.OnlyInB}}</dd>
+        </div>
+        <div>
+            <dt>In both (shifted)</dt>
+            <dd>{{len .Diff.Shifted}}</dd>
+        </div>
+    </dl>
+</div>
+
+{{if .Diff.Shifted}}
+<h2>Magnitude Shifts (in both runs, sorted by descending shift)</h2>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Kind</th>
+            <th class="text-right">A %Δ</th>
+            <th class="text-right">B %Δ</th>
+            <th class="text-right">Shift</th>
+            <th>Detail (A)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Diff.Shifted}}
+        <tr>
+            <td class="mono text-right">{{.Key.Month}}</td>
+            <td class="mono">{{.Key.BlockID}}</td>
+            <td><span class="badge">{{.Key.Kind}}</span></td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 .A.PercentageChange)}}</td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 .B.PercentageChange)}}</td>
+            <td class="mono text-right"><strong>{{printf "%.2f%%" (mul100 .Shift)}}</strong></td>
+            <td>{{.A.Detail}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if .Diff.OnlyInA}}
+<h2>Only in Base Run (A)</h2>
+<p class="form-hint">These events fired in the base run but not in the other run at the same <code>(block, month, kind)</code> key.</p>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Kind</th>
+            <th class="text-right">%Δ</th>
+            <th>Detail</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Diff.OnlyInA}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono">{{.BlockID}}</td>
+            <td><span class="badge">{{.Kind}}</span></td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 .PercentageChange)}}</td>
+            <td>{{.Detail}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if .Diff.OnlyInB}}
+<h2>Only in Other Run (B)</h2>
+<p class="form-hint">These events fired in the other run but not in the base run at the same <code>(block, month, kind)</code> key.</p>
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Kind</th>
+            <th class="text-right">%Δ</th>
+            <th>Detail</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Diff.OnlyInB}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono">{{.BlockID}}</td>
+            <td><span class="badge">{{.Kind}}</span></td>
+            <td class="mono text-right">{{printf "%+.2f%%" (mul100 .PercentageChange)}}</td>
+            <td>{{.Detail}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+{{end}}
+
+{{if and (not .Diff.Shifted) (not .Diff.OnlyInA) (not .Diff.OnlyInB)}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No direction-change events in either run.</strong>
+    Either neither run had detection enabled, or neither crossed any
+    threshold. Nothing to compare.
+</div>
+{{end}}
+
+{{end}}
+{{end}}

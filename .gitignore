@@ -1,0 +1,43 @@
+/target
+.env
+context.md
+
+# Local configuration (machine-specific paths)
+.rips-local.toml
+.rips-local.toml.backup
+
+# Local overrides for experimentation (not committed)
+data/assumptions-local/
+data/tables-local/
+.wiki/
+.wiki_backup_*/
+
+# Local tooling working dirs (not committed; would otherwise dirty the
+# build's git_dirty flag via `git status --porcelain` in build.rs)
+.antigravitycli/
+.worktrees/
+
+# Go binaries
+rips-server/server
+rips-server/worker
+
+# Research documents and reference materials
+research/
+
+# macOS
+.DS_Store
+
+# run output
+output/
+
+# graphify knowledge-graph output (local-only skill artifact)
+graphify-out/
+
+# training data cache
+training-data/__pycache__/
+.workflow/__pycache__/
+
+# Tracestore: dirty-build catalog directories are local-only
+data/calculation_formulas/*-dirty-*/
+.envrc
+.mcp.json

@@ -1,0 +1,96 @@
+{{define "title"}}Verify — {{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.Run.RunID}}">{{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}</a> &rsaquo;
+    Verify
+</div>
+
+<h1>Input Verification</h1>
+
+{{if .AllMatch}}
+<div class="card verify-pass">
+    All inputs match. The data files on disk are identical to what this run consumed.
+</div>
+{{else}}
+<div class="card verify-fail">
+    Mismatch detected. One or more data files have changed since this run was executed.
+</div>
+{{end}}
+
+<!-- Engine drift check (Phase 5 of the build-info plan). The run's
+     engine_build is compared against the server's currently-deployed
+     binary. Reproducibility depends on both — input drift AND engine
+     drift can independently break it. -->
+<div class="card" style="margin-top: 1rem;">
+    <h2 style="margin-top: 0; font-size: 1rem;">Engine Drift</h2>
+    {{if eq .EngineDriftStatus "match"}}
+    <p class="match-ok"><strong>Match.</strong> The run was produced by the engine binary currently deployed on the server (<code class="mono">{{.RunBuild.GitShort}}</code>). A re-run today would use the same binary identity.</p>
+    {{else if eq .EngineDriftStatus "drift"}}
+    <p class="match-fail"><strong>Drift.</strong> The run was produced by engine <code class="mono">{{.RunBuild.GitShort}}</code> but the currently-deployed engine is <code class="mono">{{.ServerBuild.GitShort}}</code>. A re-run today would NOT reproduce the original binary identity.</p>
+    {{else if eq .EngineDriftStatus "dirty-run"}}
+    <p class="match-fail"><strong>Run was a dirty build.</strong> The engine that produced this run had uncommitted changes at compile time (<code class="mono">{{.RunBuild.GitShort}}</code> + dirty). It is not reproducible by definition — there's no way to recover the exact source state.</p>
+    {{else if eq .EngineDriftStatus "dirty-server"}}
+    <p class="muted"><strong>Server is a dirty build.</strong> SHAs match the run (<code class="mono">{{.RunBuild.GitShort}}</code>), but the deployed binary has uncommitted changes since the tagged commit. The run is reproducible against the original tagged commit, but the currently-deployed binary diverges.</p>
+    {{else if eq .EngineDriftStatus "no-run-info"}}
+    <p class="muted">Engine build provenance was not recorded for this run (predates Phase 4 of the build-info plan). Drift check unavailable.</p>
+    {{else}}
+    <p class="muted">Server engine build was not detected at startup. Drift check unavailable.</p>
+    {{end}}
+
+    {{if or .RunBuild .ServerBuild}}
+    <table style="margin-top: 0.5rem;">
+        <thead>
+            <tr><th></th><th>Run Build</th><th>Currently Deployed</th></tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>Version</td>
+                <td class="mono">{{if .RunBuild}}{{.RunBuild.Version}}{{else}}&mdash;{{end}}</td>
+                <td class="mono">{{if .ServerBuild}}{{.ServerBuild.Version}}{{else}}&mdash;{{end}}</td>
+            </tr>
+            <tr>
+                <td>Git SHA</td>
+                <td class="mono" title="{{if .RunBuild}}{{.RunBuild.GitSHA}}{{end}}">{{if .RunBuild}}{{.RunBuild.GitShort}}{{if .RunBuild.GitDirty}} <span class="match-fail">(dirty)</span>{{end}}{{else}}&mdash;{{end}}</td>
+                <td class="mono" title="{{if .ServerBuild}}{{.ServerBuild.GitSHA}}{{end}}">{{if .ServerBuild}}{{.ServerBuild.GitShort}}{{if .ServerBuild.GitDirty}} <span class="match-fail">(dirty)</span>{{end}}{{else}}&mdash;{{end}}</td>
+            </tr>
+            <tr>
+                <td>Built</td>
+                <td class="mono muted">{{if .RunBuild}}{{.RunBuild.BuildTimestamp}}{{else}}&mdash;{{end}}</td>
+                <td class="mono muted">{{if .ServerBuild}}{{.ServerBuild.BuildTimestamp}}{{else}}&mdash;{{end}}</td>
+            </tr>
+            <tr>
+                <td>Target</td>
+                <td class="mono muted">{{if .RunBuild}}{{.RunBuild.RustcTarget}}{{else}}&mdash;{{end}}</td>
+                <td class="mono muted">{{if .ServerBuild}}{{.ServerBuild.RustcTarget}}{{else}}&mdash;{{end}}</td>
+            </tr>
+        </tbody>
+    </table>
+    {{end}}
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>Category</th>
+            <th>Input</th>
+            <th>Run Hash</th>
+            <th>Current Hash</th>
+            <th>Status</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{range .Comparisons}}
+        <tr{{if and (not .Match) (not .NotComparable)}} class="diff-changed"{{end}}>
+            <td>{{.Category}}</td>
+            <td class="mono">{{.Name}}</td>
+            <td class="mono muted" title="{{.RunHash}}">{{truncHash .RunHash}}</td>
+            <td class="mono muted" title="{{.CurrentHash}}">{{if .CurrentHash}}{{truncHash .CurrentHash}}{{else}}&mdash;{{end}}</td>
+            <td>{{if .NotComparable}}<span class="muted" title="Recorded under the pre-Step-6 key scheme; not comparable to current bundle data">Pre-Step-6 run</span>{{else if .Match}}<span class="match-ok">Match</span>{{else}}<span class="match-fail">Mismatch</span>{{end}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+{{end}}

@@ -1,0 +1,37 @@
+case_id = "ref_reins_bnd_001"
+version = "v1"
+class = "reinsurance_treaty"
+regime = "boundary"
+title = "Coinsurance 0%/100% bounds and YRT pre-inforce unit NAAR retention boundary"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "0% coinsurance cedes 0/1000 net; 100% cedes 1000/0 net. Unit NAAR = 100k - 50k = 50k <= 50k retention cedes 0 even at bom_inforce=0.5; unit NAAR = 101k - 50k = 51k -> ceded AAR = 1k, monthly YRT rate 0.012/12 = 0.001 * 0.5 inforce = 0.5 premium and 510 * (1000/51000) = 10.0 ceded claim."
+expected_intermediates = [
+  { id = "coins_zero_ceded", label = "0% coinsurance ceded claim", metric_id = "cash_flow", expected = 0.0 },
+  { id = "coins_zero_net", label = "0% coinsurance net claim", metric_id = "cash_flow", expected = 1000.0 },
+  { id = "coins_full_ceded", label = "100% coinsurance ceded claim", metric_id = "cash_flow", expected = 1000.0 },
+  { id = "coins_full_net", label = "100% coinsurance net claim", metric_id = "cash_flow", expected = 0.0 },
+  { id = "yrt_at_ret_premium", label = "YRT at-retention monthly premium", metric_id = "cash_flow", expected = 0.0 },
+  { id = "yrt_at_ret_claim", label = "YRT at-retention ceded claim", metric_id = "cash_flow", expected = 0.0 },
+]
+expected_finals = [
+  { id = "yrt_above_premium", label = "YRT above-retention inforce-weighted premium", metric_id = "cash_flow", expected = 0.5 },
+  { id = "yrt_above_claim", label = "YRT above-retention proportional ceded claim", metric_id = "cash_flow", expected = 10.0 },
+]
+
+[inputs]
+kind = "bnd_zero_full_and_yrt_retention"
+projection_date = "2026-06-01"
+attained_age = 45
+bom_inforce = 0.5
+coins_claim = 1000.0
+yrt_retention = 50000.0
+yrt_reserve_unit = 50000.0
+yrt_db_at_ret = 100000.0
+yrt_claim_at_ret = 500.0
+yrt_db_above = 101000.0
+yrt_claim_above = 510.0
+yrt_annual_rate = 0.012

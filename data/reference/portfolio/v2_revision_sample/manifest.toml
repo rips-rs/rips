@@ -1,0 +1,22 @@
+version = "v2_revision_sample"
+license = "MIT"
+reviewer = "model-validation@rips.example"
+approved_at = "2026-12-14"
+cases = [
+  { case_id = "ref_bond_ord_001", relative_path = "discounted_bond_cash_flows/ord_semiannual_coupon_bond.toml", sha256 = "2e95f66f4c1328f34ddf2d1315a1d2b2400a402bc9de44b16649741e1a34fa5f" },
+  { case_id = "ref_bond_bnd_001", relative_path = "discounted_bond_cash_flows/bnd_zero_coupon_par_floor.toml", sha256 = "9eb4b24889b797fbb83a3d1c26a1f906df517cecfca256c450e0f9d457e8daa0" },
+]
+
+[revision]
+previous_version = "v1"
+rationale = "Approved benchmark curve shift from 5% to 6% effective yield on ref_bond_ord_001; ref_bond_bnd_001 unchanged."
+reviewer = "model-validation@rips.example"
+approved_at = "2026-12-14"
+unchanged_case_count = 1
+changed_cases = [
+  { case_id = "ref_bond_ord_001", checkpoint_id = "pv_m6", prior_value = 29.277002188455995, new_value = 29.138575870717922, change_reason = "Effective annual yield revised from 0.05 to 0.06" },
+  { case_id = "ref_bond_ord_001", checkpoint_id = "pv_m12", prior_value = 28.57142857142857, new_value = 28.301886792452827, change_reason = "Effective annual yield revised from 0.05 to 0.06" },
+  { case_id = "ref_bond_ord_001", checkpoint_id = "pv_m18", prior_value = 27.882859227100944, new_value = 27.48922251954521, change_reason = "Effective annual yield revised from 0.05 to 0.06" },
+  { case_id = "ref_bond_ord_001", checkpoint_id = "pv_m24", prior_value = 934.2403628117913, new_value = 916.696333214667, change_reason = "Effective annual yield revised from 0.05 to 0.06" },
+  { case_id = "ref_bond_ord_001", checkpoint_id = "total_market_value", prior_value = 1019.9716527987769, new_value = 1001.626018397383, change_reason = "Total PV repriced from 5% to 6% effective annual yield" },
+]

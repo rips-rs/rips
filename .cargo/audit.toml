@@ -1,0 +1,43 @@
+# cargo-audit configuration (https://github.com/rustsec/rustsec/tree/main/cargo-audit)
+#
+# CI runs `cargo audit --deny warnings`, so any advisory — including
+# unmaintained/unsound warnings — fails the build. The advisories below are
+# transitive, have no available fix, and are not reachable in RIPS's usage, so
+# they are explicitly accepted here rather than blocking CI. Re-review when a
+# fixed upstream version ships, and prune the entry.
+
+[advisories]
+ignore = [
+    # rand 0.9.2 — "unsound with a custom logger using `rand::rng()`".
+    # Transitive via tokio-postgres / rand_distr / proptest. RIPS only uses
+    # `rand` for ESG scenario generation with explicit seeded RNGs (StdRng /
+    # ChaCha), never the global `rand::rng()` + custom-logger pattern the
+    # advisory requires, so it is not reachable. No fixed version published.
+    "RUSTSEC-2026-0097",
+    # paste 1.x — crate is unmaintained. Build-time proc-macro pulled in
+    # transitively; no maintained drop-in replacement is available. Track only.
+    "RUSTSEC-2024-0436",
+    # git2 0.20.4 — two unsound advisories, both in APIs RIPS never calls:
+    #   RUSTSEC-2026-0183: potential UB in `Remote::list()`.
+    #   RUSTSEC-2026-0184: potential UB in a `Signature` from a buffer-created `BlameHunk`.
+    # RIPS's git2 usage (GitSourceManager: local `Repository::open`/`init`, `Oid`,
+    # `CheckoutBuilder`, and `Repository::signature()` for commit authoring) touches
+    # neither `Remote` nor blame / `BlameHunk`, so neither path is reachable. No fixed
+    # 0.20.x published as of 2026-06. Re-review when one ships.
+    "RUSTSEC-2026-0183",
+    "RUSTSEC-2026-0184",
+    # rkyv 0.7.46 — out-of-bounds reads validating archives containing Rc/Arc.
+    # Pinned in Cargo.lock as an *optional, never-enabled* dependency of
+    # rust_decimal (RIPS enables only serde/macros/db-tokio-postgres);
+    # `cargo tree -i rkyv` resolves to nothing, so the crate is never built or
+    # linked. Fix requires rkyv >=0.8.17, which rust_decimal 1.x does not take.
+    # Re-review if a rust_decimal release moves to rkyv 0.8 or RIPS ever
+    # enables a rkyv feature.
+    "RUSTSEC-2026-0235",
+    # chrono 0.4.x — informational unmaintained warning (patched = [], all
+    # versions affected; upstream suggests `jiff` or `time`). Used across
+    # workspace crates and required by tokio-postgres/postgres-types,
+    # rust_decimal, and clickhouse feature integrations, so no drop-in bump
+    # exists. Track until a coordinated date/time migration is scheduled.
+    "RUSTSEC-2026-0543",
+]

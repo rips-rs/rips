@@ -1,0 +1,176 @@
+{{define "title"}}Scenarios — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    Scenario Results
+</div>
+
+<h1>Scenario Analysis Results</h1>
+
+{{if not .Results}}
+<p class="muted">No scenario results available for this run.</p>
+{{else}}
+
+<div class="detail-grid" style="margin-bottom:1.5rem">
+    <div class="detail-item">
+        <span class="detail-label">Scenarios</span>
+        <span class="detail-value">{{.Results.NumScenarios}}</span>
+    </div>
+    <div class="detail-item">
+        <span class="detail-label">Projection Months</span>
+        <span class="detail-value">{{.Results.ProjectionMonths}}</span>
+    </div>
+    <div class="detail-item">
+        <span class="detail-label">Total Elapsed</span>
+        <span class="detail-value mono">{{formatMs (int64 .Results.TotalElapsedMs)}}</span>
+    </div>
+</div>
+
+<div class="chart-grid">
+    <div class="chart-container chart-wide">
+        <h3>CTE Distribution — Final Account Value by Scenario (sorted)</h3>
+        <div id="chart-cte"></div>
+    </div>
+</div>
+
+<div class="chart-grid">
+    <div class="chart-container">
+        <h3>Final AV Histogram</h3>
+        <div style="position:relative; height:280px">
+            <canvas id="chart-histogram"></canvas>
+        </div>
+    </div>
+    <div class="chart-container">
+        <h3>Final AV vs Total Net Cash Flow</h3>
+        <div style="position:relative; height:280px">
+            <canvas id="chart-scatter"></canvas>
+        </div>
+    </div>
+</div>
+
+<h2>Per-Scenario Detail</h2>
+<div class="results-scroll">
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Scenario</th>
+            <th>Final AV</th>
+            <th>Net Cash Flow</th>
+            <th>Policies</th>
+            <th>Elapsed</th>
+        </tr>
+    </thead>
+    <tbody>
+    {{range .Results.Scenarios}}
+        <tr>
+            <td class="mono">{{.ScenarioIndex}}</td>
+            <td class="mono text-right">{{formatCurrency .FinalTotalAccountValue}}</td>
+            <td class="mono text-right">{{formatCurrency .TotalNetCashFlow}}</td>
+            <td>{{.FinalPolicyCount}}</td>
+            <td class="mono">{{formatMs (int64 .ElapsedMs)}}</td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+</div>
+
+<script>
+(function() {
+    var data = {{.ChartJSON}};
+    if (!data || !data.scenarios || data.scenarios.length === 0) return;
+    var scenarios = data.scenarios;
+
+    // Sort by final AV for CTE distribution
+    var sorted = scenarios.slice().sort(function(a, b) { return a.final_total_account_value - b.final_total_account_value; });
+    var n = sorted.length;
+    var tail5pct = Math.max(1, Math.floor(n * 0.05));
+
+    // ── CTE Distribution (sorted AV line) ──
+    if (typeof uPlot !== 'undefined') {
+        var indices = sorted.map(function(_, i) { return i; });
+        var avs = sorted.map(function(s) { return s.final_total_account_value; });
+
+        new uPlot({
+            width: document.getElementById('chart-cte').offsetWidth,
+            height: 280,
+            series: [
+                {},
+                {
+                    label: 'Final AV',
+                    stroke: window.RIPS_PALETTE.accent,
+                    width: 2,
+                    fill: 'rgba(212, 161, 73, 0.12)',
+                    value: function(u,v) { return v == null ? '-' : '$' + (v/1e6).toFixed(2) + 'M'; }
+                }
+            ],
+            axes: [
+                UPLOT_DARK.axis({ label: 'Scenario (sorted worst to best)' }),
+                UPLOT_DARK.axis({ label: 'Final Account Value', values: function(u,v) { return v.map(function(x) { return (x/1e6).toFixed(1) + 'M'; }); } })
+            ],
+            scales: UPLOT_DARK.scales()
+        }, [indices, avs], document.getElementById('chart-cte'));
+    }
+
+    // ── Histogram ──
+    if (typeof Chart !== 'undefined') {
+        var allAV = scenarios.map(function(s) { return s.final_total_account_value; });
+        var min = Math.min.apply(null, allAV);
+        var max = Math.max.apply(null, allAV);
+        var bucketCount = Math.min(20, scenarios.length);
+        var bucketSize = (max - min) / bucketCount || 1;
+        var buckets = new Array(bucketCount).fill(0);
+        allAV.forEach(function(v) {
+            var idx = Math.min(Math.floor((v - min) / bucketSize), bucketCount - 1);
+            buckets[idx]++;
+        });
+        var labels = buckets.map(function(_, i) {
+            return ((min + i * bucketSize) / 1e6).toFixed(1) + 'M';
+        });
+
+        new Chart(document.getElementById('chart-histogram'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{ label: 'Count', data: buckets, backgroundColor: window.RIPS_PALETTE.accent, borderWidth: 0 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: { x: { title: { display: true, text: 'Final AV' } }, y: { title: { display: true, text: 'Scenarios' } } }
+            }
+        });
+
+        // ── Scatter ──
+        var scatterData = scenarios.map(function(s) {
+            return { x: s.final_total_account_value, y: s.total_net_cash_flow };
+        });
+
+        new Chart(document.getElementById('chart-scatter'), {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: 'AV vs NCF',
+                    data: scatterData,
+                    backgroundColor: 'rgba(26, 86, 219, 0.5)',
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { title: { display: true, text: 'Final AV ($)' } },
+                    y: { title: { display: true, text: 'Total Net Cash Flow ($)' } }
+                }
+            }
+        });
+    }
+})();
+</script>
+
+{{end}}
+{{end}}

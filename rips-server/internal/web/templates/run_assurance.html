@@ -1,0 +1,106 @@
+{{define "title"}}Assurance — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo; <a href="/runs">Runs</a> &rsaquo; <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo; Assurance
+</div>
+
+<h1>Valuation Assurance &amp; Exception Workbench</h1>
+
+{{if .Summary.HasUnavailableRequiredStore}}
+<div class="alert alert-warning" role="alert" style="margin:0 0 1rem; padding:0.75rem 1rem; border-left:4px solid #dc2626; background:rgba(220,38,38,0.1);">
+    <strong>Evidence Store Unavailable (Release Blocked):</strong> {{.Summary.Detail}}
+</div>
+{{end}}
+
+<dl class="detail-grid" style="margin-bottom:1rem">
+    <div><dt>Run ID</dt><dd class="mono">{{.Summary.RunID}}</dd></div>
+    <div><dt>Job Status</dt><dd class="mono">{{.Summary.JobStatus}}</dd></div>
+    <div><dt>Result Quality</dt><dd class="mono">{{.Summary.ResultQuality}}</dd></div>
+    <div><dt>Publication Decision</dt><dd class="mono">{{.Summary.PublicationStatus}}</dd></div>
+    <div><dt>Catalog Version</dt><dd class="mono">{{.Summary.CatalogVersion}}</dd></div>
+    <div><dt>Manifest SHA-256</dt><dd class="mono">{{.Summary.ManifestSha256}}</dd></div>
+    <div><dt>Checks / Observations / Affected Policies</dt><dd class="mono">{{.Summary.ChecksCount}} / {{.Summary.ObservationsCount}} / {{.Summary.AffectedPolicyCount}}</dd></div>
+    <div><dt>Export</dt><dd><a class="btn btn-secondary" href="/runs/{{.RunID}}/assurance.json">Download assurance.json</a></dd></div>
+</dl>
+
+<h3>Control Families (AUD-01)</h3>
+<table class="compact-table" style="margin-bottom:1.25rem">
+    <thead>
+        <tr><th>Family</th><th>Sampling Scope</th><th>Expected</th><th>Passed</th><th>Warned</th><th>Failed</th><th>N/A</th><th>Not Eval</th><th>Checks / Obs / Policies</th><th>Denominators</th></tr>
+    </thead>
+    <tbody>
+    {{range .Summary.FamilySummaries}}
+        <tr>
+            <td class="mono">{{.Family}}</td>
+            <td class="mono">{{.SamplingScope}}</td>
+            <td class="num">{{.ExpectedCount}}</td>
+            <td class="num">{{.PassedCount}}</td>
+            <td class="num">{{.WarningCount}}</td>
+            <td class="num">{{.FailedCount}}</td>
+            <td class="num">{{.NotApplicableCount}}</td>
+            <td class="num">{{.NotEvaluatedCount}}</td>
+            <td class="mono">{{.ChecksCount}} / {{.ObservationsCount}} / {{.AffectedPolicyCount}}</td>
+            <td class="mono">{{printf "%.1f%%" (mul100 .PassedOfTotalRatio)}} total &middot; {{printf "%.1f%%" (mul100 .ExecutedOfApplicableRatio)}} exec</td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+
+<h3>Filter Exceptions (AUD-02)</h3>
+<form method="get" action="/runs/{{.RunID}}/assurance" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-bottom:1rem;">
+    <input type="text" name="severity" placeholder="severity" value="{{.Filter.Severity}}" style="width:7rem">
+    <input type="text" name="control" placeholder="control" value="{{.Filter.Control}}" style="width:6rem">
+    <input type="text" name="basis" placeholder="basis" value="{{.Filter.Basis}}" style="width:6rem">
+    <input type="text" name="block" placeholder="block" value="{{.Filter.Block}}" style="width:7rem">
+    <input type="text" name="scenario" placeholder="scenario" value="{{.Filter.Scenario}}" style="width:5rem">
+    <input type="text" name="contract" placeholder="contract" value="{{.Filter.Contract}}" style="width:6rem">
+    <input type="text" name="period" placeholder="period" value="{{.Filter.Period}}" style="width:5rem">
+    <button type="submit" class="btn">Filter</button>
+</form>
+
+<table class="compact-table" style="margin-bottom:1.25rem">
+    <thead>
+        <tr><th>Control</th><th>Severity</th><th>Block / Basis / Scen / Mo / Contract</th><th>Rule</th><th>Expected vs Actual (Signed / Abs / Tol)</th><th>Evidence &amp; Replay (#314)</th></tr>
+    </thead>
+    <tbody>
+    {{range .FilteredExceptions}}
+        <tr>
+            <td class="mono">{{.ControlID}}</td>
+            <td class="mono">{{.Severity}}</td>
+            <td class="mono">{{.BlockID}} / {{.Basis}} / {{if .ScenarioIndex}}{{.ScenarioIndex}}{{end}} / {{if .PeriodMonth}}{{.PeriodMonth}}{{end}} / {{.PolicyID}}</td>
+            <td class="mono">{{.ComparisonRule}}<div class="muted">{{.Message}}</div></td>
+            <td class="mono">{{if .Expected}}{{printf "%.4g" (derefFloat .Expected)}}{{else}}—{{end}} vs {{if .Actual}}{{printf "%.4g" (derefFloat .Actual)}}{{else}}—{{end}} (signed {{if .SignedDifference}}{{printf "%.4g" (derefFloat .SignedDifference)}}{{else}}—{{end}})</td>
+            <td class="mono">
+                {{.SourceEvidence}}{{if .ReplayReference}}<br>{{.ReplayReference}}{{end}}
+                {{if .PolicyID}}
+                <form method="post" action="/runs/{{$.Summary.RunID}}/replay-trace" style="margin-top:0.25rem">
+                    <input type="hidden" name="policy_id" value="{{.PolicyID}}">
+                    <button type="submit" class="btn btn-secondary">Trace {{.PolicyID}}</button>
+                </form>
+                {{end}}
+            </td>
+        </tr>
+    {{else}}
+        <tr><td colspan="6" class="muted">No matching exceptions.</td></tr>
+    {{end}}
+    </tbody>
+</table>
+
+{{if .Summary.CorrectiveLinks}}
+<h3>Corrective Rerun Links (AUD-03)</h3>
+<table class="compact-table">
+    <thead><tr><th>Original Run</th><th>Corrective Rerun</th><th>Controls</th><th>Rationale</th></tr></thead>
+    <tbody>
+    {{range .Summary.CorrectiveLinks}}
+        <tr>
+            <td class="mono"><a href="/runs/{{.OriginalRunID}}/assurance">{{.OriginalRunID}}</a></td>
+            <td class="mono"><a href="/runs/{{.CorrectiveRunID}}/assurance">{{.CorrectiveRunID}}</a></td>
+            <td class="mono">{{range .LinkedControlIDs}}<code>{{.}}</code> {{end}}</td>
+            <td>{{.Rationale}}</td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+{{end}}
+{{end}}

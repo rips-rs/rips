@@ -1,0 +1,140 @@
+# RIPS Local Configuration
+# Copy this file to .rips-local.toml and customize for your environment.
+# This file is gitignored, so your local settings won't be committed.
+
+[data]
+# =============================================================================
+# PRIMARY DATA DIRECTORY
+# =============================================================================
+# Set the root directory for resolving relative paths.
+# Relative paths in [data.paths] are resolved against this directory.
+# Absolute paths ignore data_dir.
+
+# Linux (NFS mount)
+# data_dir = "/mnt/nfs/actuarial-data"
+
+# macOS (NFS or SMB mount)
+# data_dir = "/path/to/data"
+
+# Windows (mapped drive or UNC path)
+# data_dir = "Z:\\actuarial-data"
+# data_dir = "\\\\server\\share\\actuarial-data"
+
+# Local development (relative to project root)
+# data_dir = "./data"
+
+# =============================================================================
+# USER-DEFINED PATHS
+# =============================================================================
+# Define your own directory structure with any names you prefer.
+# - Relative paths are resolved against data_dir
+# - Absolute paths are used directly (ignoring data_dir)
+# - Use any names that match your organization's conventions
+# - Can reference git repositories using git:// prefix
+#
+# The name you choose becomes the key for looking up the path in code:
+#   paths.get("your_name_here")
+
+[data.paths]
+# Example filesystem paths - customize to your needs:
+# soa_tables = "mortality/soa"              # -> data_dir/mortality/soa
+# company_mort = "mortality/company"
+# improvements = "mortality/improvements"
+# lapse_base = "lapse/base"
+# lapse_shock = "lapse/shock"
+# yield_curves = "interest/yield_curves"
+# coi_rates = "products/ul/coi"
+# premium_rates = "products/term/premium"
+# surrender_charges = "products/ul/surrender"
+# adjustments_mult = "factors/multiplicative"
+# adjustments_add = "factors/additive"
+
+# Absolute paths for data in different locations:
+# corporate_tables = "/corporate/share/soa-tables"
+# team_studies = "/team/drive/experience-studies"
+
+# Git-backed paths (reference repositories defined in [data.git_repos]):
+# soa_tables = "git://mortality_tables/SOA"
+# assumptions = "git://assumptions_2024q1/tables"
+# experience = "git://experience_studies/2024Q4"
+
+# =============================================================================
+# GIT-BACKED DATA SOURCES (Phase 2: Git Source Provenance)
+# =============================================================================
+# Configure git repositories for versioned, reproducible data loading.
+# Each repository is checked out at a specific commit SHA to ensure immutability.
+#
+# Format:
+#   repo_name = { path = "/path/to/repo.git", commit = "full-40-char-sha" }
+#
+# Use the rips-data CLI to manage these:
+#   rips-data status          - Show repository status
+#   rips-data refresh --all   - Checkout all repositories
+#   rips-data clean --all     - Clean all caches
+
+[data.git_repos]
+# Example: Mortality tables repository
+# mortality_tables = { path = "/repos/mortality-tables.git", commit = "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0" }
+
+# Example: Quarterly assumptions
+# assumptions_2024q1 = { path = "/repos/assumptions.git", commit = "b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1" }
+# assumptions_2024q4 = { path = "/repos/assumptions.git", commit = "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2" }
+
+# Example: Experience studies
+# experience_studies = { path = "/repos/experience.git", commit = "d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3" }
+
+# =============================================================================
+# LEGACY SUPPORT
+# =============================================================================
+# The legacy soa_tables_dir field is still supported for backward compatibility.
+# If set, it's equivalent to: paths.soa_tables = "<value>"
+#
+# soa_tables_dir = "/path/to/soa"
+
+# =============================================================================
+# QUICK START EXAMPLES
+# =============================================================================
+
+# Example 1: Simple network share
+# --------------------------------------------------------
+# [data]
+# data_dir = "/path/to/data"
+#
+# [data.paths]
+# soa_tables = "soa"
+# company = "company_tables"
+
+# Example 2: Mixed sources (corporate + team)
+# -------------------------------------------------------------------
+# [data]
+# data_dir = "/team/drive/actuarial"
+#
+# [data.paths]
+# soa_tables = "/corporate/standards/soa-tables"    # absolute
+# company_mort = "experience-studies"               # relative
+# lapse = "assumptions/persistency"                 # relative
+
+# Example 3: Git-backed versioned data
+# -----------------------------------------------
+# [data]
+# data_dir = "./data"
+#
+# [data.paths]
+# soa_tables = "git://mortality/SOA"
+# assumptions = "git://assumptions_q1/base"
+#
+# [data.git_repos]
+# mortality = { path = "/repos/mortality.git", commit = "abc123..." }
+# assumptions_q1 = { path = "/repos/assumptions.git", commit = "def456..." }
+
+# Example 4: Your own structure - anything goes!
+# -----------------------------------------------
+# [data]
+# data_dir = "/data"
+#
+# [data.paths]
+# 2024_study = "studies/2024"
+# 2023_study = "studies/2023"
+# prod_tables = "production"
+# dev_tables = "development"
+# experimental = "/path/to/sandbox"

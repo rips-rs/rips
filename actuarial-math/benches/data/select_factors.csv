@@ -1,0 +1,15 @@
+# Select Period Mortality Adjustment Factors
+# 90% in year 1 grading linearly to 100% in year 10
+# Format: policy_year,factor
+# Years beyond max listed use factor 1.0 (ultimate)
+policy_year,factor
+1,0.900
+2,0.911
+3,0.922
+4,0.933
+5,0.944
+6,0.956
+7,0.967
+8,0.978
+9,0.989
+10,1.000

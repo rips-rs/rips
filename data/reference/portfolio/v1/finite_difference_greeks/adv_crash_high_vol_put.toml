@@ -1,0 +1,31 @@
+case_id = "ref_greek_adv_001"
+version = "v1"
+class = "finite_difference_greeks"
+regime = "adverse"
+title = "Equity-crash high-vol Black-Scholes put Delta/Vega/Rho (FD vs forward AD)"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-15"
+effective_date = "2026-12-15"
+derivation_notes = "Closed-form Black-Scholes put Delta=-exp(-q*tau)*N(-d1), Vega=S*exp(-q*tau)*phi(d1)*sqrt(tau), Rho=-K*tau*exp(-r*tau)*N(-d2) at S=65, K=100, tau=3, r=1%, q=2%, sigma=50%."
+expected_intermediates = [
+  { id = "put_delta_fd", label = "Central FD put Delta", metric_id = "pathwise_greek", expected = -0.5080368887659986 },
+  { id = "put_vega_fd", label = "Central FD put Vega", metric_id = "pathwise_greek", expected = 42.09163701492736 },
+  { id = "put_rho_fd", label = "Central FD put Rho", metric_id = "pathwise_greek", expected = -242.44079078625555 },
+]
+expected_finals = [
+  { id = "put_delta_ad", label = "Forward AD put Delta", metric_id = "pathwise_greek", expected = -0.5080368887659986 },
+  { id = "put_vega_ad", label = "Forward AD put Vega", metric_id = "pathwise_greek", expected = 42.09163701492736 },
+]
+
+[inputs]
+spot = 65.0
+strike = 100.0
+tau = 3.0
+r = 0.01
+q = 0.02
+sigma = 0.50
+ds = 0.001
+dsigma = 0.0001
+dr = 0.0001

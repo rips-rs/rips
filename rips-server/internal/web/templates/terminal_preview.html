@@ -1,0 +1,441 @@
+{{define "title"}}Terminal Preview{{end}}
+
+{{define "content"}}
+<div style="padding: 16px 24px;">
+
+    <div class="breadcrumb">
+        <a href="/">DASH</a><span>·</span>TERMINAL PREVIEW
+    </div>
+
+    <div class="page-hero">
+        <div class="kicker">Design-System QA</div>
+        <h1 style="margin-top: 4px;">Terminal Preview</h1>
+        <p class="lede">Every primitive side-by-side. If this page reads cleanly, the tokens hold up across the real pages. Open <kbd style="font-family: var(--tm-mono); padding: 1px 6px; border: 1px solid var(--tm-rule-2); border-radius: 2px; background: rgba(255,255,255,0.04); font-size: 10px;">⌘K</kbd> to try the command palette.</p>
+    </div>
+
+    <!-- ── Typography ──────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Typography</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">TYPE SCALE <span class="tm-code">TYP</span></div>
+            <div class="tm-panel-right">mono · sans</div>
+        </div>
+        <div class="tm-panel-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+                <div>
+                    <div class="small-caps" style="margin-bottom: 8px;">Sans · Inter Tight</div>
+                    <div style="font-family: var(--tm-sans); font-size: 32px; font-weight: 600; letter-spacing: -0.01em; color: var(--tm-ink-2);">Display 32</div>
+                    <div style="font-family: var(--tm-sans); font-size: 20px; font-weight: 600; color: var(--tm-ink-2); margin-top: 4px;">Heading 20</div>
+                    <div style="font-family: var(--tm-sans); font-size: 14px; color: var(--tm-ink); margin-top: 4px;">Body 14 — used for chrome labels and short prose.</div>
+                    <div style="font-family: var(--tm-sans); font-size: 11px; color: var(--tm-ink-dim); margin-top: 4px;">Meta 11</div>
+                    <div class="small-caps" style="margin-top: 4px;">Small-caps 9.5</div>
+                </div>
+                <div>
+                    <div class="small-caps" style="margin-bottom: 8px;">Mono · JetBrains Mono</div>
+                    <div class="tm-mono" style="font-size: 24px; color: var(--tm-ink-2);">1,284,901,403.56</div>
+                    <div class="tm-mono" style="font-size: 13px; color: var(--tm-ink); margin-top: 4px;">J-4821 · STAT · block:VUL-A</div>
+                    <div class="tm-mono" style="font-size: 11px; color: var(--tm-ink-dim); margin-top: 4px;">sha256:e3b0c44298fc1c149afbf4c8</div>
+                    <div class="tm-mono" style="font-size: 9.5px; color: var(--tm-ink-faint); margin-top: 4px;">22:14:07.183 UTC</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Palette ─────────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Palette</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">DATA COLORS <span class="tm-code">PAL</span></div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-kpi-row">
+                {{range $i, $p := .Palette}}
+                <div class="tm-kpi" style="border-right: 1px solid var(--tm-rule);">
+                    <div class="tm-kpi-label">
+                        <span class="tm-dot" style="background: {{$p.Hex}}; box-shadow: 0 0 6px {{$p.Hex}};"></span>
+                        {{$p.Name}}
+                    </div>
+                    <div class="tm-kpi-val tm-mono" style="color: {{$p.Hex}}; font-size: 15px;">{{$p.Hex}}</div>
+                    <div class="tm-kpi-sub">{{$p.Role}}</div>
+                </div>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── KPI strip ───────────────────────────────────────── -->
+    <div class="rule-ornament"><span>KPI Strip</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">ACTIVE JOB · SAMPLE <span class="tm-code">KPI</span></div>
+            <div class="tm-panel-right">J-4821 <span class="tm-dot tm-dot-cyan tm-dot-pulse"></span>RUNNING</div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-kpi-row">
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">PROGRESS</div>
+                    <div class="tm-kpi-val">67.1<span class="tm-kpi-unit">%</span></div>
+                    <div class="tm-kpi-sub">687 / 1024 scenarios</div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">ETA</div>
+                    <div class="tm-kpi-val">14:32</div>
+                    <div class="tm-kpi-sub">elapsed 28:41</div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">THROUGHPUT</div>
+                    <div class="tm-kpi-val">412<span class="tm-kpi-unit">p/s</span></div>
+                    <div class="tm-kpi-sub">
+                        <span class="tm-pos">▲ 3.2%</span> vs avg
+                    </div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">RESERVE · STAT</div>
+                    <div class="tm-kpi-val">1.28<span class="tm-kpi-unit">B</span></div>
+                    <div class="tm-kpi-sub">Δ <span class="tm-neg">−0.4%</span></div>
+                </div>
+                <div class="tm-kpi">
+                    <div class="tm-kpi-label">BALANCE</div>
+                    <div class="tm-kpi-val tm-pos">OK</div>
+                    <div class="tm-kpi-sub">7 of 7 · clean</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Table + tags + dots + sparklines ────────────────── -->
+    <div class="rule-ornament"><span>Data Table</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">BLOCK PROGRESS <span class="tm-code">BLK</span></div>
+            <div class="tm-panel-right">8 blocks</div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <table class="tm-table">
+                <thead>
+                    <tr>
+                        <th>State</th>
+                        <th>Block</th>
+                        <th>Recipe</th>
+                        <th class="tm-num">Policies</th>
+                        <th class="tm-num">Face</th>
+                        <th class="tm-num">m / 360</th>
+                        <th>Throughput</th>
+                        <th>Drift</th>
+                        <th class="tm-num">ETA</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {{range .BlockRows}}
+                    <tr class="{{if .Active}}tm-row-active{{end}}">
+                        <td><span class="tm-dot tm-dot-{{.Dot}}{{if .Pulse}} tm-dot-pulse{{end}}"></span>{{.State}}</td>
+                        <td class="tm-mono">{{.ID}}</td>
+                        <td><span class="tm-tag tm-tag-violet">{{.Recipe}}</span></td>
+                        <td class="tm-num">{{.Policies}}</td>
+                        <td class="tm-num">{{.Face}}</td>
+                        <td class="tm-num">{{.Month}}</td>
+                        <td class="tm-mono">{{.Throughput}}</td>
+                        <td>{{if .DriftTag}}<span class="tm-tag tm-tag-{{.DriftColor}}">{{.DriftTag}}</span>{{else}}<span class="tm-faint">—</span>{{end}}</td>
+                        <td class="tm-num">{{.ETA}}</td>
+                    </tr>
+                    {{end}}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── Progress bars ───────────────────────────────────── -->
+    <div class="rule-ornament"><span>Progress</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-body">
+            <div style="display: grid; grid-template-columns: 100px 1fr 80px; gap: 10px; align-items: center; font-family: var(--tm-mono); font-size: 11px;">
+                <div class="tm-dim">Default</div>
+                <div class="tm-progress"><div class="tm-progress-fill" style="width: 67%;"></div></div>
+                <div class="tm-num">67.1%</div>
+
+                <div class="tm-dim">Done</div>
+                <div class="tm-progress"><div class="tm-progress-fill tm-progress-done" style="width: 100%;"></div></div>
+                <div class="tm-num tm-pos">100%</div>
+
+                <div class="tm-dim">Warning</div>
+                <div class="tm-progress"><div class="tm-progress-fill tm-progress-warn" style="width: 34%;"></div></div>
+                <div class="tm-num tm-faint" style="color: var(--tm-amber);">34%</div>
+
+                <div class="tm-dim">Error</div>
+                <div class="tm-progress"><div class="tm-progress-fill tm-progress-err" style="width: 12%;"></div></div>
+                <div class="tm-num tm-neg">12%</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Phase pipeline ──────────────────────────────────── -->
+    <div class="rule-ornament"><span>Pipeline</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">PHASES <span class="tm-code">PHS</span></div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-pipeline">
+                <div class="tm-pipeline-step done">
+                    <div class="tm-pipeline-i">01</div>
+                    <div class="tm-pipeline-n">Setup</div>
+                    <div class="tm-pipeline-t">3.21 s</div>
+                </div>
+                <div class="tm-pipeline-step done">
+                    <div class="tm-pipeline-i">02</div>
+                    <div class="tm-pipeline-n">Premium</div>
+                    <div class="tm-pipeline-t">48.0 s</div>
+                </div>
+                <div class="tm-pipeline-step active">
+                    <div class="tm-pipeline-i">03 ·</div>
+                    <div class="tm-pipeline-n">Asset Roll</div>
+                    <div class="tm-pipeline-t">00:14 running</div>
+                </div>
+                <div class="tm-pipeline-step pending">
+                    <div class="tm-pipeline-i">04</div>
+                    <div class="tm-pipeline-n">ALM Loop</div>
+                    <div class="tm-pipeline-t">—</div>
+                </div>
+                <div class="tm-pipeline-step pending">
+                    <div class="tm-pipeline-i">05</div>
+                    <div class="tm-pipeline-n">Reserve</div>
+                    <div class="tm-pipeline-t">—</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Block-month strip ──────────────────────────────── -->
+    <div class="rule-ornament"><span>Block-Month Strip</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">LIVE · VUL-A <span class="tm-code">BM</span></div>
+            <div class="tm-panel-right">m=0 → m=23</div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-bm-strip">
+                {{range .BmCells}}
+                <div class="tm-bm-cell">
+                    <div class="tm-bm-m">{{.Label}}</div>
+                    <div class="tm-bm-v">{{.Value}}</div>
+                    <div class="tm-faint" style="font-size: 9px;">{{.Sub}}</div>
+                </div>
+                {{end}}
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Event log ───────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Event Log</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">NOTABLE EVENTS <span class="tm-code">SSE</span></div>
+            <div class="tm-panel-right"><span class="tm-dot tm-dot-cyan tm-dot-pulse"></span>LIVE</div>
+        </div>
+        <div class="tm-panel-body tm-flush">
+            <div class="tm-log">
+                <div class="tm-log-row">
+                    <span class="tm-log-t">22:14:07.183</span>
+                    <span class="tm-log-lvl tm-log-lvl-info">INF</span>
+                    <span class="tm-log-src">orch</span>
+                    <span class="tm-log-msg">Phase transition setup → asset_roll (3.21 s)</span>
+                </div>
+                <div class="tm-log-row">
+                    <span class="tm-log-t">22:14:19.042</span>
+                    <span class="tm-log-lvl tm-log-lvl-info">INF</span>
+                    <span class="tm-log-src">engine</span>
+                    <span class="tm-log-msg">block VUL-A · scenario 412/1024 complete · balance clean</span>
+                </div>
+                <div class="tm-log-row">
+                    <span class="tm-log-t">22:14:22.711</span>
+                    <span class="tm-log-lvl tm-log-lvl-warn">WRN</span>
+                    <span class="tm-log-src">balance</span>
+                    <span class="tm-log-msg">STAT residual 0.04 &gt; 0.01 tolerance at block IUL-C m=117</span>
+                </div>
+                <div class="tm-log-row">
+                    <span class="tm-log-t">22:14:24.099</span>
+                    <span class="tm-log-lvl tm-log-lvl-error">ERR</span>
+                    <span class="tm-log-src">worker</span>
+                    <span class="tm-log-msg">worker-03 dropped · reassigning scenarios 380–419 to worker-01</span>
+                </div>
+                <div class="tm-log-row">
+                    <span class="tm-log-t">22:14:25.204</span>
+                    <span class="tm-log-lvl tm-log-lvl-info">INF</span>
+                    <span class="tm-log-src">sched</span>
+                    <span class="tm-log-msg">reassignment complete · 40 scenarios re-queued</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Tag zoo + dot zoo + flag chips ─────────────────── -->
+    <div class="rule-ornament"><span>Tags · Dots · Flags</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-body">
+            <div class="small-caps" style="margin-bottom: 8px;">Tags</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="tm-tag tm-tag-slate">SLATE</span>
+                <span class="tm-tag tm-tag-cyan">CYAN</span>
+                <span class="tm-tag tm-tag-amber">AMBER</span>
+                <span class="tm-tag tm-tag-magenta">MAGENTA</span>
+                <span class="tm-tag tm-tag-lime">LIME</span>
+                <span class="tm-tag tm-tag-violet">VIOLET</span>
+                <span class="tm-tag tm-tag-red">RED</span>
+                <span class="tm-tag tm-tag-pos">POS</span>
+            </div>
+
+            <div class="small-caps" style="margin-bottom: 8px;">Badges (legacy)</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px;">
+                <span class="badge badge-pending">pending</span>
+                <span class="badge badge-running">running</span>
+                <span class="badge badge-completed">completed</span>
+                <span class="badge badge-failed">failed</span>
+                <span class="badge badge-warn">warn</span>
+                <span class="badge badge-info">info</span>
+            </div>
+
+            <div class="small-caps" style="margin-bottom: 8px;">Dots</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 16px; font-family: var(--tm-mono); font-size: 11px;">
+                <span><span class="tm-dot tm-dot-lime"></span>LIME</span>
+                <span><span class="tm-dot tm-dot-amber"></span>AMBER</span>
+                <span><span class="tm-dot tm-dot-red"></span>RED</span>
+                <span><span class="tm-dot tm-dot-cyan"></span>CYAN</span>
+                <span><span class="tm-dot tm-dot-slate"></span>SLATE</span>
+                <span><span class="tm-dot tm-dot-cyan tm-dot-pulse"></span>PULSE</span>
+            </div>
+
+            <div class="small-caps" style="margin-bottom: 8px;">Flag chips (NLG · 7702)</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-family: var(--tm-mono); font-size: 11px;">
+                <span><span class="flag-chip flag-ok" title="On">N</span><span class="flag-chip flag-ok" title="Pass">7</span> NLG on · 7702 pass</span>
+                <span><span class="flag-chip flag-off" title="Off">N</span><span class="flag-chip flag-ok" title="Pass">7</span> NLG off · 7702 pass</span>
+                <span><span class="flag-chip flag-off" title="Off">N</span><span class="flag-chip flag-bad" title="Fail">7</span> NLG off · 7702 fail</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Buttons ─────────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Buttons</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-body">
+            <div class="small-caps" style="margin-bottom: 8px;">Terminal primitives</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;">
+                <button class="tm-btn">Default</button>
+                <button class="tm-btn tm-btn-primary">Primary</button>
+                <button class="tm-btn tm-btn-ghost">Ghost</button>
+                <button class="tm-btn tm-btn-danger">Kill Job</button>
+            </div>
+
+            <div class="small-caps" style="margin-bottom: 8px;">Legacy class</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <a href="#" class="btn">Submit New Run</a>
+                <a href="#" class="btn btn-secondary">View Details</a>
+                <a href="#" class="btn btn-danger">Cancel Run</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Forms ───────────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Forms</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-body">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="tp-name">Run Name</label>
+                    <input id="tp-name" type="text" value="2026Q1-stat-full">
+                </div>
+                <div class="form-group">
+                    <label for="tp-recipe">Recipe</label>
+                    <select id="tp-recipe">
+                        <option>ASM-2026-Q1-v3</option>
+                        <option>ASM-2026-Q1-v2</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="tp-date">Valuation Date</label>
+                    <input id="tp-date" type="date" value="2026-03-31">
+                </div>
+                <div class="form-group">
+                    <label for="tp-pool">Worker Pool</label>
+                    <input id="tp-pool" type="text" value="gpu-primary">
+                    <div class="form-hint">5 workers online · 2 idle</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Error surfaces ──────────────────────────────────── -->
+    <div class="rule-ornament"><span>Error Surfaces</span></div>
+
+    <div class="error-box">
+        <strong>Validation failed.</strong> Could not load contract source <code class="fingerprint">snapshots.policies @ 2026-03-31</code>: no rows matching filter.
+    </div>
+
+    <pre class="error-detail">thread 'main' panicked at 'index out of bounds'
+  at actuarial-math/src/mortality.rs:412:17
+note: run with `RUST_BACKTRACE=1` for a backtrace</pre>
+
+    <!-- ── Breadcrumb + basis toggle + lineage chain ──────── -->
+    <div class="rule-ornament"><span>Navigation Accents</span></div>
+
+    <div class="tm-panel">
+        <div class="tm-panel-body">
+            <div class="breadcrumb">
+                <a href="/">DASH</a><span>·</span><a href="/runs">RUNS</a><span>·</span>J-4821<span>·</span>TRACE
+            </div>
+
+            <div style="margin: 12px 0;">
+                <span class="basis-toggle-label">BASIS</span>
+                <div class="basis-toggle">
+                    <button class="basis-pill active">STAT</button>
+                    <button class="basis-pill">GAAP</button>
+                    <button class="basis-pill">ECON</button>
+                </div>
+            </div>
+
+            <div class="lineage-chain">
+                <span class="lineage-step"><span class="tm-dot tm-dot-cyan"></span>EX-2026Q1-041</span>
+                <span class="lineage-step"><span class="tm-dot tm-dot-lime"></span>VUL-A</span>
+                <span class="lineage-step"><span class="tm-dot" style="background: var(--tm-violet); box-shadow: 0 0 6px var(--tm-violet);"></span>ASM-2026-Q1-v3</span>
+                <span class="lineage-step"><span class="tm-dot tm-dot-amber"></span>J-4821</span>
+                <span class="lineage-step lineage-final">OUT-Q1-STAT-VUL-A</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Detail grid ─────────────────────────────────────── -->
+    <div class="rule-ornament"><span>Detail Grid</span></div>
+
+    <div class="detail-grid">
+        <div class="detail-item">
+            <div class="detail-label">Run ID</div>
+            <div class="detail-value">J-4821</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Submitted</div>
+            <div class="detail-value">2026-04-23 13:45:12Z</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Signer</div>
+            <div class="detail-value">alice@valuation</div>
+        </div>
+        <div class="detail-item">
+            <div class="detail-label">Root Hash</div>
+            <div class="detail-value"><code class="fingerprint">sha256:e3b0c44298fc1c149af</code></div>
+        </div>
+    </div>
+
+    <div style="margin-top: 32px;"></div>
+
+</div>
+{{end}}

@@ -1,0 +1,27 @@
+case_id = "ref_cte_ord_001"
+version = "v1"
+class = "stochastic_aggregation"
+regime = "ordinary"
+title = "Two-policy CTE(70) diversification credit and aggregate floor bridge"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "10 scenarios, CTE(70) averages worst 3: policy A worst 3 [800,900,1000]->900; policy B worst 3 [700,800,900]->800; standalone_sum=1700. Scenario sum [600x5,1200,1400,1600,1800,1400] worst 3 [1400,1600,1800]->aggregate_cte=1600, diversification_credit=-100, floor=1650 -> floor_lift=50, reported=1650."
+expected_intermediates = [
+  { id = "standalone_sum", label = "Sum of standalone policy CTE(70) reserves", metric_id = "stochastic_cte", expected = 1700.0 },
+  { id = "aggregate_cte", label = "Aggregate scenario-sum CTE(70) reserve", metric_id = "stochastic_cte", expected = 1600.0 },
+  { id = "diversification_credit", label = "Aggregate diversification overlay", metric_id = "stochastic_cte", expected = -100.0 },
+  { id = "floor_lift", label = "Aggregate floor lift overlay", metric_id = "stochastic_cte", expected = 50.0 },
+]
+expected_finals = [
+  { id = "reported_block_reserve", label = "Reported block reserve after overlays", metric_id = "statutory_reserve", expected = 1650.0 },
+]
+
+[inputs]
+kind = "cte_bridge"
+policy_a_reserves = [100.0, 200.0, 300.0, 400.0, 500.0, 600.0, 700.0, 800.0, 900.0, 1000.0]
+policy_b_reserves = [500.0, 400.0, 300.0, 200.0, 100.0, 600.0, 700.0, 800.0, 900.0, 400.0]
+cte_level = 0.70
+aggregate_floor = 1650.0

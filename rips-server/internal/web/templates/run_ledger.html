@@ -1,0 +1,187 @@
+{{define "title"}}Ledger — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    Ledger
+</div>
+
+<div style="display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+    <h1 style="margin: 0;">Trial Balance</h1>
+    <div class="basis-selector" role="navigation" aria-label="Presentation basis" style="display: flex; align-items: center; gap: 0.4rem;">
+        <span class="muted" style="font-size: 0.85rem; margin-right: 0.25rem;">Basis:</span>
+        <a href="/runs/{{.RunID}}/ledger?basis=carrying"
+           class="badge {{if or (eq .Basis "") (eq .Basis "carrying")}}badge-active{{end}}"
+           style="text-decoration: none; {{if or (eq .Basis "") (eq .Basis "carrying")}}font-weight: 700; border: 1px solid currentColor;{{end}}">Carrying</a>
+        <a href="/runs/{{.RunID}}/ledger?basis=statutory"
+           class="badge {{if eq .Basis "statutory"}}badge-active{{end}}"
+           style="text-decoration: none; {{if eq .Basis "statutory"}}font-weight: 700; border: 1px solid currentColor;{{end}}">Statutory</a>
+        <a href="/runs/{{.RunID}}/ledger?basis=gaap"
+           class="badge {{if eq .Basis "gaap"}}badge-active{{end}}"
+           style="text-decoration: none; {{if eq .Basis "gaap"}}font-weight: 700; border: 1px solid currentColor;{{end}}">GAAP</a>
+        <a href="/runs/{{.RunID}}/ledger?basis=tax"
+           class="badge {{if eq .Basis "tax"}}badge-active{{end}}"
+           style="text-decoration: none; {{if eq .Basis "tax"}}font-weight: 700; border: 1px solid currentColor;{{end}}">Tax</a>
+    </div>
+</div>
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong> The server could not establish
+    a connection to ClickHouse at startup. The ledger lives there.
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .Rows}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No transactions for this run.</strong>
+    Either the run posted nothing, or it pre-dates transaction persistence.
+</div>
+{{else}}
+
+{{if .Balanced}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--good, #2a8a3e);">
+    <strong style="color: var(--good, #2a8a3e);">✓ In balance.</strong>
+    Debits equal credits across {{len .Rows}} account{{if ne (len .Rows) 1}}s{{end}}
+    and {{.TotalEntries}} journal entries.
+</div>
+{{else}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232); background: #fff5f5;">
+    <strong style="color: var(--bad, #c83232);">⚠ Out of balance by {{.OutOfBalance}}.</strong>
+    Every transaction this engine writes is double-entry, so a trial balance
+    that does not foot means entries were lost between generation and storage —
+    not that a projection is wrong.
+</div>
+{{end}}
+
+{{if .ChartMissing}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>Posted to accounts that are not in the chart:</strong>
+    {{range .ChartMissing}}<code>{{.}}</code> {{end}}
+    <div style="margin-top: 0.35rem;">
+        The ledger accepted them; the chart of accounts does not declare them.
+        Usually a migration that has not been applied.
+    </div>
+</div>
+{{end}}
+
+{{if .BasisReserveNote}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--info, #2b6cb0);">
+    <strong>Note:</strong> {{.BasisReserveNote}}
+</div>
+{{end}}
+
+{{if and .Groups (or (eq .Basis "statutory") (eq .Basis "gaap") (eq .Basis "tax"))}}
+<div class="card" style="margin-bottom: 1rem;">
+    <h2 style="margin-top: 0; font-size: 1rem;">Statement Presentation ({{if eq .Basis "statutory"}}Statutory{{else if eq .Basis "gaap"}}GAAP{{else}}Tax{{end}})</h2>
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Class</th>
+                <th>Statement Line</th>
+                <th class="text-right">Entries</th>
+                <th class="text-right">Debit</th>
+                <th class="text-right">Credit</th>
+                <th class="text-right">Net</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Groups}}
+            {{$cls := .Class}}
+            {{range .Lines}}
+            <tr>
+                <td><span class="badge">{{$cls}}</span></td>
+                <td>{{.Line}}</td>
+                <td class="mono text-right">{{.Entries}}</td>
+                <td class="mono text-right">{{.Debit}}</td>
+                <td class="mono text-right">{{.Credit}}</td>
+                <td class="mono text-right">{{.Net}}</td>
+            </tr>
+            {{end}}
+            <tr style="font-weight: 600; border-top: 1px solid var(--border, #ddd);">
+                <td colspan="2">Subtotal — {{.Class}}</td>
+                <td class="mono text-right">{{.Entries}}</td>
+                <td class="mono text-right">{{.Debit}}</td>
+                <td class="mono text-right">{{.Credit}}</td>
+                <td class="mono text-right">{{.Net}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Account</th>
+                <th>Description</th>
+                {{if or (eq .Basis "statutory") (eq .Basis "gaap") (eq .Basis "tax")}}<th>Statement Line</th>{{end}}
+                <th>{{if or (eq .Basis "statutory") (eq .Basis "gaap") (eq .Basis "tax")}}Class{{else}}Type{{end}}</th>
+                <th class="text-right">Entries</th>
+                <th class="text-right">Debit</th>
+                <th class="text-right">Credit</th>
+                <th class="text-right">Net</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{if .Groups}}
+                {{$showStmt := or (eq .Basis "statutory") (eq .Basis "gaap") (eq .Basis "tax")}}
+                {{range .Groups}}
+                {{range .Rows}}
+                <tr data-account="{{.AccountCode}}" data-class="{{.AccountType}}">
+                    <td class="mono"><a href="/runs/{{$.RunID}}/ledger/{{.AccountCode}}">{{.AccountCode}}</a></td>
+                    <td>{{if .Description}}{{.Description}}{{else}}<span class="muted">not in chart</span>{{end}}</td>
+                    {{if $showStmt}}<td>{{.StatementLine}}</td>{{end}}
+                    <td>
+                        <span class="badge">{{.AccountType}}</span>
+                        {{if .Reclassified}}<span class="muted" style="font-size: 0.75rem;" title="Reclassified from carrying {{.CarryingType}}">(&larr; {{.CarryingType}})</span>{{end}}
+                    </td>
+                    <td class="mono text-right">{{.Entries}}</td>
+                    <td class="mono text-right">{{.Debit}}</td>
+                    <td class="mono text-right">{{.Credit}}</td>
+                    <td class="mono text-right">{{.Net}}</td>
+                </tr>
+                {{end}}
+                <tr class="subtotal-row" data-subtotal-class="{{.Class}}" style="font-weight: 600; border-top: 1px solid var(--border, #ddd);">
+                    <td colspan="{{if $showStmt}}4{{else}}3{{end}}">Subtotal — {{.Class}}</td>
+                    <td class="mono text-right">{{.Entries}}</td>
+                    <td class="mono text-right">{{.Debit}}</td>
+                    <td class="mono text-right">{{.Credit}}</td>
+                    <td class="mono text-right">{{.Net}}</td>
+                </tr>
+                {{end}}
+            {{else}}
+                {{range .Rows}}
+                <tr>
+                    <td class="mono"><a href="/runs/{{$.RunID}}/ledger/{{.AccountCode}}">{{.AccountCode}}</a></td>
+                    <td>{{if .Description}}{{.Description}}{{else}}<span class="muted">not in chart</span>{{end}}</td>
+                    <td><span class="badge">{{.AccountType}}</span></td>
+                    <td class="mono text-right">{{.Entries}}</td>
+                    <td class="mono text-right">{{.Debit}}</td>
+                    <td class="mono text-right">{{.Credit}}</td>
+                    <td class="mono text-right">{{.Net}}</td>
+                </tr>
+                {{end}}
+            {{end}}
+        </tbody>
+        <tfoot>
+            <tr>
+                <th colspan="{{if or (eq .Basis "statutory") (eq .Basis "gaap") (eq .Basis "tax")}}4{{else}}3{{end}}">Total</th>
+                <th class="mono text-right">{{.TotalEntries}}</th>
+                <th class="mono text-right">{{.TotalDebit}}</th>
+                <th class="mono text-right">{{.TotalCredit}}</th>
+                <th class="mono text-right">{{.OutOfBalance}}</th>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+
+{{end}}
+{{end}}

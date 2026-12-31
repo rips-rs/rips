@@ -1,0 +1,285 @@
+{{define "title"}}Results — {{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.Run.RunID}}">{{if .Run.RunName}}{{.Run.RunName}}{{else}}{{.Run.RunID}}{{end}}</a> &rsaquo;
+    Results
+</div>
+
+<h1>Monthly Results
+    <a href="/runs/{{.Run.RunID}}/results.csv" class="btn-secondary" style="margin-left:1rem;font-size:0.85rem">Download CSV</a>
+</h1>
+
+{{if not .Blocks}}
+<p class="muted">No monthly results data available.</p>
+{{else}}
+
+<div class="chart-grid">
+    <div class="chart-container">
+        <h3>Account Value &amp; Policy Count</h3>
+        <div id="chart-av"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Reserves by Basis</h3>
+        <div id="chart-reserves"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Credited vs Earned Rate</h3>
+        <div id="chart-rates"></div>
+    </div>
+    <div class="chart-container">
+        <h3>Cash Flows</h3>
+        <div id="chart-cashflows"></div>
+    </div>
+</div>
+
+<div class="chart-row">
+    <div class="chart-container">
+        <h3>Asset Composition (Month 0)</h3>
+        <!-- Chart.js responsive canvases need a positioned wrapper with an
+             explicit height; otherwise `responsive: true +
+             maintainAspectRatio: false` produces a feedback loop where the
+             canvas and its container shrink each other to nothing. -->
+        <div style="position:relative; height:260px">
+            <canvas id="chart-composition"></canvas>
+        </div>
+    </div>
+    <div class="chart-container">
+        <h3>Asset Book Value vs Market Value</h3>
+        <div id="chart-bvmv"></div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var data = {{.ChartJSON}};
+    if (!data || data.length === 0) return;
+
+    var months = data.map(function(d) { return d.month; });
+
+    // Color palette — pull from the shared RIPS_PALETTE so charts track
+    // the theme. Names kept for readability in the handlers below.
+    var P = window.RIPS_PALETTE;
+    var blue   = P.data[2];  // dusty blue
+    var green  = P.data[1];  // teal
+    var red    = P.data[3];  // brick
+    var orange = P.data[5];  // copper
+    var purple = P.data[4];  // dusty mauve
+    var teal   = P.data[1];  // same as green (both map to teal in the new palette)
+    var gray   = P.inkFaint;
+
+    // Formatter helpers
+    function fmtM(v) { return (v / 1e6).toFixed(1) + 'M'; }
+    function fmtK(v) { return (v / 1e3).toFixed(0) + 'K'; }
+    function fmtPct(v) { return (v * 100).toFixed(3) + '%'; }
+    function fmtN(v) { return v.toLocaleString(); }
+
+    // ── 1. Account Value + Policy Count (dual axis) ──
+    var avData = [
+        months,
+        data.map(function(d) { return d.total_account_value; }),
+        data.map(function(d) { return d.policy_count; })
+    ];
+    new uPlot({
+        width: document.getElementById('chart-av').offsetWidth,
+        height: 240,
+        series: [
+            {},
+            { label: 'Account Value', stroke: blue, width: 2, value: function(u,v) { return v == null ? '-' : fmtM(v); } },
+            { label: 'Policy Count', stroke: orange, width: 2, scale: 'ct', value: function(u,v) { return v == null ? '-' : fmtN(v); } }
+        ],
+        axes: [
+            UPLOT_DARK.axis({ label: 'Month' }),
+            UPLOT_DARK.axis({ label: 'Account Value', values: function(u, vals) { return vals.map(fmtM); } }),
+            UPLOT_DARK.axis({ side: 1, scale: 'ct', label: 'Policies', grid: { show: false }, values: function(u, vals) { return vals.map(fmtN); } })
+        ],
+        scales: UPLOT_DARK.scales({ 'ct': { auto: true } })
+    }, avData, document.getElementById('chart-av'));
+
+    // ── 2. Reserves by Basis ──
+    var reserveBases = {};
+    data.forEach(function(d) {
+        if (d.reserves) {
+            for (var k in d.reserves) { reserveBases[k] = true; }
+        }
+    });
+    var baseNames = Object.keys(reserveBases).sort();
+    var resColors = [blue, green, purple, orange, red, teal];
+    if (baseNames.length > 0) {
+        var resSeries = [{}];
+        var resData = [months];
+        baseNames.forEach(function(basis, i) {
+            resSeries.push({
+                label: basis,
+                stroke: resColors[i % resColors.length],
+                width: 2,
+                value: function(u,v) { return v == null ? '-' : fmtM(v); }
+            });
+            // A month with no value for a basis is a gap, not a zero (spec/reserve-carry-path).
+            resData.push(data.map(function(d) { return d.reserves && d.reserves[basis] != null ? d.reserves[basis] : null; }));
+        });
+        new uPlot({
+            width: document.getElementById('chart-reserves').offsetWidth,
+            height: 240,
+            series: resSeries,
+            axes: [
+                UPLOT_DARK.axis({ label: 'Month' }),
+                UPLOT_DARK.axis({ label: 'Reserve', values: function(u, vals) { return vals.map(fmtM); } })
+            ],
+            scales: UPLOT_DARK.scales()
+        }, resData, document.getElementById('chart-reserves'));
+    } else {
+        document.getElementById('chart-reserves').innerHTML = '<p class="muted" style="padding:2rem">No reserve data available</p>';
+    }
+
+    // ── 3. Credited vs Earned Rate ──
+    var rateData = [
+        months,
+        data.map(function(d) { return d.credited_rate; }),
+        data.map(function(d) { return d.earned_rate; })
+    ];
+    new uPlot({
+        width: document.getElementById('chart-rates').offsetWidth,
+        height: 240,
+        series: [
+            {},
+            { label: 'Credited Rate', stroke: blue, width: 2, value: function(u,v) { return v == null ? '-' : fmtPct(v); } },
+            { label: 'Earned Rate', stroke: green, width: 2, value: function(u,v) { return v == null ? '-' : fmtPct(v); } }
+        ],
+        axes: [
+            UPLOT_DARK.axis({ label: 'Month' }),
+            UPLOT_DARK.axis({ label: 'Rate', values: function(u, vals) { return vals.map(function(v) { return (v * 100).toFixed(2) + '%'; }); } })
+        ],
+        scales: UPLOT_DARK.scales()
+    }, rateData, document.getElementById('chart-rates'));
+
+    // ── 4. Cash Flows ──
+    var cfData = [
+        months,
+        data.map(function(d) { return d.premiums; }),
+        data.map(function(d) { return -d.death_claims; }),
+        data.map(function(d) { return -d.surrenders; }),
+        data.map(function(d) { return d.net_cash_flow; })
+    ];
+    new uPlot({
+        width: document.getElementById('chart-cashflows').offsetWidth,
+        height: 240,
+        series: [
+            {},
+            { label: 'Premiums', stroke: green, width: 2, value: function(u,v) { return v == null ? '-' : fmtK(v); } },
+            { label: 'Death Claims', stroke: red, width: 2, value: function(u,v) { return v == null ? '-' : fmtK(v); } },
+            { label: 'Surrenders', stroke: orange, width: 2, value: function(u,v) { return v == null ? '-' : fmtK(v); } },
+            { label: 'Net Cash Flow', stroke: blue, width: 2, dash: [5,3], value: function(u,v) { return v == null ? '-' : fmtK(v); } }
+        ],
+        axes: [
+            UPLOT_DARK.axis({ label: 'Month' }),
+            UPLOT_DARK.axis({ label: 'Cash Flow', values: function(u, vals) { return vals.map(fmtK); } })
+        ],
+        scales: UPLOT_DARK.scales()
+    }, cfData, document.getElementById('chart-cashflows'));
+
+    // ── 5. Asset Composition Doughnut (Month 0) ──
+    var m0 = data[0];
+    if (m0 && m0.asset_book_value > 0) {
+        var bonds = m0.asset_book_value - m0.asset_cash - (m0.policy_loans || 0);
+        if (bonds < 0) bonds = 0;
+        var compLabels = ['Bonds', 'Cash', 'Policy Loans'];
+        var compData = [bonds, m0.asset_cash, m0.policy_loans || 0];
+        // Filter out zero values
+        var filtered = compLabels.reduce(function(acc, l, i) {
+            if (compData[i] > 0) { acc.labels.push(l); acc.data.push(compData[i]); acc.colors.push([blue, green, purple][i]); }
+            return acc;
+        }, { labels: [], data: [], colors: [] });
+        new Chart(document.getElementById('chart-composition'), {
+            type: 'doughnut',
+            data: {
+                labels: filtered.labels,
+                datasets: [{ data: filtered.data, backgroundColor: filtered.colors, borderWidth: 1 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: { label: function(ctx) { return ctx.label + ': $' + fmtM(ctx.raw); } }
+                    }
+                }
+            }
+        });
+    } else {
+        document.getElementById('chart-composition').parentElement.innerHTML += '<p class="muted">No asset data available</p>';
+    }
+
+    // ── 6. BV vs MV over time ──
+    var hasMV = data.some(function(d) { return d.asset_market_value !== 0; });
+    if (hasMV) {
+        var bvmvData = [
+            months,
+            data.map(function(d) { return d.asset_book_value; }),
+            data.map(function(d) { return d.asset_market_value; })
+        ];
+        new uPlot({
+            width: document.getElementById('chart-bvmv').offsetWidth,
+            height: 240,
+            series: [
+                {},
+                { label: 'Book Value', stroke: blue, width: 2, value: function(u,v) { return v == null ? '-' : fmtM(v); } },
+                { label: 'Market Value', stroke: green, width: 2, dash: [5,3], value: function(u,v) { return v == null ? '-' : fmtM(v); } }
+            ],
+            axes: [
+                UPLOT_DARK.axis({ label: 'Month' }),
+                UPLOT_DARK.axis({ label: 'Value', values: function(u, vals) { return vals.map(fmtM); } })
+            ],
+            scales: UPLOT_DARK.scales()
+        }, bvmvData, document.getElementById('chart-bvmv'));
+    } else {
+        document.getElementById('chart-bvmv').innerHTML = '<p class="muted" style="padding:2rem">No mark-to-market data available</p>';
+    }
+})();
+</script>
+
+<h2 style="margin-top:2rem">Per-Block Detail</h2>
+
+{{range $blockID, $months := .Blocks}}
+<details>
+    <summary><strong>{{$blockID}}</strong> ({{len $months}} months)</summary>
+    <div class="results-scroll">
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Month</th>
+                <th>Credited Rate</th>
+                <th>Earned Rate</th>
+                <th>Premiums</th>
+                <th>Death Claims</th>
+                <th>Surrenders</th>
+                <th>Net Cash Flow</th>
+                <th>Account Value</th>
+                <th>Policies</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range $months}}
+            <tr>
+                <td>{{.Month}}</td>
+                <td class="mono">{{printf "%.4f%%" (pctRate .CreditedRate)}}</td>
+                <td class="mono">{{printf "%.4f%%" (pctRate .EarnedRate)}}</td>
+                <td class="mono text-right">{{formatCurrency .CashFlows.PremiumsReceived}}</td>
+                <td class="mono text-right">{{formatCurrency .CashFlows.DeathClaimsPaid}}</td>
+                <td class="mono text-right">{{formatCurrency .CashFlows.SurrenderBenefitsPaid}}</td>
+                <td class="mono text-right">{{formatCurrency .CashFlows.NetCashFlow}}</td>
+                <td class="mono text-right">{{formatCurrency .TotalAccountValue}}</td>
+                <td>{{.PolicyCount}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+    </div>
+</details>
+{{end}}
+
+{{end}}
+{{end}}

@@ -1,0 +1,309 @@
+{
+  "run_name": "golden drift fixture",
+  "owner": "drift-test",
+  "projection_date": "2026-01-01",
+  "products": [
+    "ul_fixed"
+  ],
+  "contract_file": "contracts/contracts.csv",
+  "contract_source": "database",
+  "contract_snapshot": "2026-01-01",
+  "projection_months": 12,
+  "inner_loop": {
+    "frequency": "annual",
+    "monthly_until": 6,
+    "bases": [
+      "statutory"
+    ],
+    "inner_loop_scenarios": {
+      "prescribed_vm20": "scenarios/prescribed_vm20.toml",
+      "sets": [
+        {
+          "name": "vm20_sr",
+          "source": {
+            "kind": "airg",
+            "dir": "scenarios/airg"
+          }
+        }
+      ]
+    },
+    "stochastic": {
+      "num_scenarios": 4,
+      "cte_level": 0.7,
+      "seed": 42,
+      "scenario_template_file": "scenarios/vul_inner_template.toml"
+    },
+    "gpvad": {
+      "enabled": true,
+      "outer_firing": true,
+      "starting_asset_basis": "deterministic_reserve",
+      "allocation_basis": "account_value",
+      "deterministic_reserve_basis": "vm20_dr"
+    }
+  },
+  "asset_model": "bond_portfolio",
+  "parallel": true,
+  "premium_factor": 0.05,
+  "product_mappings": "config/product_mappings.toml",
+  "reinsurance_config": "reinsurance/example.toml",
+  "holdings_file": "inforce/holdings.csv",
+  "buckets_file": "inforce/golden_vul_buckets.csv",
+  "withdrawals_file": "inforce/fa_withdrawals.csv",
+  "credit_spread_file": "spreads/current.csv",
+  "credit_spread_ultimate_file": "spreads/ultimate.csv",
+  "credit_spread_grading_months": 60,
+  "audit": {
+    "policy_ids": [
+      "P0001"
+    ],
+    "sample_rate": 0.01,
+    "sample_seed": 7,
+    "capture_calculation_trace": true,
+    "holding_ids": [
+      "CUSIP0001"
+    ]
+  },
+  "attribution": true,
+  "credited_rate_override": 4.5,
+  "credited_rate_strategies": {
+    "ul_fixed": {
+      "kind": "floored",
+      "floor": 0.02,
+      "inner": {
+        "kind": "earned_minus_spread",
+        "spread": 0.015
+      }
+    }
+  },
+  "new_money_crediting": {
+    "ul_fixed": {
+      "strategy": {
+        "kind": "index_linked",
+        "index_spread": 0.005
+      },
+      "guarantee_months": 12
+    }
+  },
+  "block_adjustments": {
+    "block_1": {
+      "expense_adjustments": [
+        {
+          "name": "overhead",
+          "amount": 1000.0
+        }
+      ],
+      "reserve_adjustments": [
+        {
+          "name": "asset_adequacy",
+          "schedule": [
+            {
+              "month": 0,
+              "amount": 500000.0
+            },
+            {
+              "month": 120,
+              "amount": 0.0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "scenario_based_reserves": {
+    "block_1": [
+      {
+        "name": "sba_bel",
+        "prescribed_rates": [
+          {
+            "label": "low-for-long",
+            "rates": [
+              0.03,
+              0.028
+            ],
+            "frequency": "Annual"
+          }
+        ],
+        "valuation_months": [
+          0,
+          1,
+          2
+        ],
+        "consumption": {
+          "mode": "report_only"
+        }
+      }
+    ]
+  },
+  "par_wl_opening": {
+    "PAR_WL_DEMO": {
+      "interest_rate": 0.0525,
+      "expense_per_unit": 0.0004,
+      "deposit_rate": 0.045,
+      "ytd_income": 1920000.0,
+      "ytd_base": 41000000.0,
+      "ytd_expected_expense": 81000.0,
+      "ytd_actual_expense": 77000.0
+    }
+  },
+  "reinvestment": {
+    "default": {
+      "cash_target": {
+        "MonthsOfOutflow": {
+          "months": 3.0
+        }
+      },
+      "allocation": [
+        {
+          "tenor_months": 60,
+          "weight": 1.0,
+          "label": "5-year Corporate"
+        }
+      ],
+      "purchase_rating": "2",
+      "purchase_asset_class": "Corporate",
+      "minimum_cash": 10000.0
+    }
+  },
+  "remote_workers": {
+    "worker_urls": [
+      "http://127.0.0.1:9090"
+    ],
+    "local_stochastic_limit": 100
+  },
+  "use_gpu": true,
+  "full_mechanics_horizon_months": 60,
+  "cte_aggregation_grouping": "product_family",
+  "reconciliation_mode": "full_audit",
+  "decrement_mode": {
+    "mode": "discrete_stochastic",
+    "seed": 451
+  },
+  "mortality_multiplier": 1.1,
+  "lapse_scale": 0.9,
+  "reserve_measure": {
+    "kind": "liquidity_plan",
+    "years": 5
+  },
+  "rate_shock": {
+    "label": "parallel +100 bp",
+    "shifts": {
+      "12": 0.01,
+      "120": 0.01
+    }
+  },
+  "dirsa": {
+    "baseline_curve": "treasury_20251231",
+    "shocks": [
+      {
+        "label": "parallel +100 bp",
+        "shifts": {
+          "12": 0.01,
+          "120": 0.01
+        }
+      }
+    ]
+  },
+  "direction_change_detection": {
+    "enabled": true,
+    "thresholds": {
+      "reserve_change": 0.1,
+      "premium_variance": 0.2,
+      "account_value_drop": 0.15,
+      "earned_rate_swing": 0.02
+    }
+  },
+  "error_thresholds": {
+    "negative_account_value": 0.05,
+    "nlg_failure": 0.1,
+    "tax_7702_violation": 0.01,
+    "reserve_calculation_failed": 0.001,
+    "policy_step_failed": 0.001,
+    "unexpected_calculation_result": 0.001,
+    "assumption_out_of_range": 0.01,
+    "projection_truncated": 0.001
+  },
+  "tracestore": {
+    "write_monthly_periods": true,
+    "write_reserve_breakdowns": true,
+    "write_block_asset_monthly": true,
+    "write_block_liability_monthly": true,
+    "write_block_scenario_reserve": true,
+    "write_calculation_trace": true,
+    "audit_source": "clickhouse"
+  },
+  "projection_assumptions": "projection-assumptions/conservative_ph.toml",
+  "outer_loop_assumption_bundle": "bundle_a",
+  "basis_overrides": {
+    "statutory": "bundle_b"
+  },
+  "valuation_elections": {
+    "vm20_2027_transition": "prospective_only"
+  },
+  "blocks": [
+    {
+      "id": "retail_life",
+      "products": [
+        "ul_standard",
+        "iul_accumulation"
+      ]
+    }
+  ],
+  "model_risk": {
+    "cte_level": 0.7,
+    "order": "w1",
+    "epsilons": [
+      0.0,
+      100000.0
+    ],
+    "relative_epsilons": [
+      0.0,
+      0.1
+    ],
+    "baseline_scenarios_file": "runs/baseline_scenarios.json"
+  },
+  "va_greeks": {
+    "enabled": true,
+    "delta_mode": "equity_only",
+    "rate_rho_mode": "discount_only",
+    "fee_target": "all_fees",
+    "compute_krd": false,
+    "compute_mortality": false
+  },
+  "ul_greeks": {
+    "enabled": true,
+    "sensitivities": [
+      "discount_only_rho",
+      "full_al_rho",
+      "mortality",
+      "lapse"
+    ],
+    "discontinuity_policy": "fallback_to_bump_and_revalue",
+    "full_engine_policy": "refuse"
+  },
+  "dynamic_hedging": {
+    "enabled": true,
+    "greek_target": "cte70",
+    "error_factor_e": 0.05,
+    "target_basis": "ag43_cte70",
+    "target_delta_ratio": 1.0,
+    "target_rho_ratio": 1.0,
+    "delta_source": "primary_equity_only",
+    "rebalance_frequency": "monthly",
+    "swap_tenor_months": 120,
+    "futures_transaction_cost_bps": 1.0,
+    "futures_roll_cost_bps": 0.5,
+    "swap_transaction_cost_bps": 2.0,
+    "swap_roll_cost_bps": 0.0,
+    "include_inception_cost": true
+  },
+  "research_exception": {
+    "actor": "valuation-lead@example.com",
+    "reason": "Exploratory tail sensitivity sweep",
+    "scope": "QLT-03",
+    "approved_at": "2026-12-12T00:00:00Z",
+    "allow_incomplete_distributions": true,
+    "allow_unsupported_assumptions": false,
+    "allow_relaxed_numerical_policy": false
+  },
+  "numerical_policy_file": "control-policies/numerical.toml"
+}

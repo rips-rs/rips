@@ -1,0 +1,795 @@
+# Canonical Chart of Accounts Seed (Wave 4 / C3)
+#
+# Single source of truth for the standard chart of accounts:
+# - Embedded at compile time by `insurance-core/src/chart_of_accounts.rs`
+#   (`ChartOfAccounts::from_standard_accounts` and `initialize_standard_accounts`).
+# - Verified by CI drift tests against `config/product_mappings.toml` and
+#   every active `INSERT INTO chart_of_accounts` in `migrations/*.sql`.
+#
+# Valid account types: Asset, Liability, Equity, Revenue, Expense.
+# (Memo/statistical accounts use one of these five AccountType variants.)
+
+[[accounts]]
+code = "A1010"
+description = "Cash and Cash Equivalents"
+type = "Asset"
+
+[[accounts]]
+code = "A1020"
+description = "Investments"
+type = "Asset"
+
+[[accounts]]
+code = "A1030"
+description = "Deferred Acquisition Costs"
+type = "Asset"
+
+[[accounts]]
+code = "A1040"
+description = "Premiums Receivable"
+type = "Asset"
+
+[[accounts]]
+code = "A1050"
+description = "Accrued Investment Income"
+type = "Asset"
+
+[[accounts]]
+code = "A1150"
+description = "Policy Loans"
+type = "Asset"
+
+[[accounts]]
+code = "A1090"
+description = "Suspense - Unclassified Cash Flows"
+type = "Asset"
+
+[[accounts]]
+code = "L2010"
+description = "Policy Reserves"
+type = "Liability"
+
+[[accounts]]
+code = "L2020"
+description = "Claims Payable"
+type = "Liability"
+
+[[accounts]]
+code = "L2030"
+description = "Unearned Premiums"
+type = "Liability"
+
+[[accounts]]
+code = "L2060"
+description = "Policyholder Account Values"
+type = "Liability"
+
+[[accounts]]
+code = "E3010"
+description = "Retained Earnings"
+type = "Equity"
+
+[[accounts]]
+code = "R4010"
+description = "Premium Revenue"
+type = "Revenue"
+
+[[accounts]]
+code = "R4020"
+description = "Investment Income"
+type = "Revenue"
+
+[[accounts]]
+code = "00411000"
+description = "Premium - Unallocated - Total"
+type = "Revenue"
+
+[[accounts]]
+code = "00411001"
+description = "Premium - Unallocated - First Year"
+type = "Revenue"
+
+[[accounts]]
+code = "00411002"
+description = "Premium - Unallocated - Renewal"
+type = "Revenue"
+
+[[accounts]]
+code = "10411001"
+description = "Premium - Term Life - First Year"
+type = "Revenue"
+
+[[accounts]]
+code = "10411002"
+description = "Premium - Term Life - Renewal"
+type = "Revenue"
+
+[[accounts]]
+code = "10616020"
+description = "Memo - Insurance In Force - Term"
+type = "Asset"
+
+[[accounts]]
+code = "10619500"
+description = "Memo - Lives In Force - Term"
+type = "Asset"
+
+[[accounts]]
+code = "20411001"
+description = "Premium - Whole Life - First Year"
+type = "Revenue"
+
+[[accounts]]
+code = "20411002"
+description = "Premium - Whole Life - Renewal"
+type = "Revenue"
+
+[[accounts]]
+code = "30411001"
+description = "Premium - Universal Life - First Year"
+type = "Revenue"
+
+[[accounts]]
+code = "30411002"
+description = "Premium - Universal Life - Renewal"
+type = "Revenue"
+
+[[accounts]]
+code = "00110100"
+description = "Cash and Cash Equivalents"
+type = "Asset"
+
+[[accounts]]
+code = "00110190"
+description = "Suspense - Unclassified Cash Flows"
+type = "Asset"
+
+[[accounts]]
+code = "00413500"
+description = "Realized Capital Gains (Losses)"
+type = "Revenue"
+
+[[accounts]]
+code = "00518500"
+description = "General and Administrative Expense - Unallocated"
+type = "Expense"
+
+[[accounts]]
+code = "30518500"
+description = "Maintenance Expense - Universal Life"
+type = "Expense"
+
+[[accounts]]
+code = "30214010"
+description = "Policyholder Account Values"
+type = "Liability"
+
+[[accounts]]
+code = "30112500"
+description = "Policy Loans"
+type = "Asset"
+
+[[accounts]]
+code = "30412540"
+description = "Policy Loan Interest Income"
+type = "Revenue"
+
+[[accounts]]
+code = "30412500"
+description = "Policy Loans Opening Balance - UL"
+type = "Revenue"
+
+[[accounts]]
+code = "30512500"
+description = "Loss on Policy Loans - UL"
+type = "Expense"
+
+[[accounts]]
+code = "30514050"
+description = "Increase in Aggregate Reserves"
+type = "Expense"
+
+[[accounts]]
+code = "00516020"
+description = "Death Benefits - Unallocated"
+type = "Expense"
+
+[[accounts]]
+code = "30516020"
+description = "Death Benefits - Universal Life"
+type = "Expense"
+
+[[accounts]]
+code = "00516530"
+description = "Surrender Benefits - Unallocated"
+type = "Expense"
+
+[[accounts]]
+code = "30516530"
+description = "Surrender Benefits - Universal Life"
+type = "Expense"
+
+[[accounts]]
+code = "00516532"
+description = "Maturity Benefits - Unallocated"
+type = "Expense"
+
+[[accounts]]
+code = "30516532"
+description = "Maturity Benefits - Universal Life"
+type = "Expense"
+
+[[accounts]]
+code = "30614000"
+description = "Memo - Account Value In Force"
+type = "Asset"
+
+[[accounts]]
+code = "30619500"
+description = "Memo - Lives In Force"
+type = "Asset"
+
+[[accounts]]
+code = "30612500"
+description = "Memo - Policy Loan Balance"
+type = "Asset"
+
+[[accounts]]
+code = "30616020"
+description = "Memo - Insurance In Force"
+type = "Asset"
+
+[[accounts]]
+code = "30616530"
+description = "Memo - Surrender Value In Force"
+type = "Asset"
+
+[[accounts]]
+code = "20214000"
+description = "Policy Reserves - Interest-Sensitive Whole Life"
+type = "Liability"
+
+[[accounts]]
+code = "20214010"
+description = "Side Fund - Interest-Sensitive Whole Life"
+type = "Liability"
+
+[[accounts]]
+code = "20417541"
+description = "Cost of Insurance Charges - ISWL"
+type = "Revenue"
+
+[[accounts]]
+code = "20417542"
+description = "Load Income - ISWL"
+type = "Revenue"
+
+[[accounts]]
+code = "20517540"
+description = "Interest Credited to Side Fund - ISWL"
+type = "Expense"
+
+[[accounts]]
+code = "20514010"
+description = "Side Fund Released - ISWL"
+type = "Expense"
+
+[[accounts]]
+code = "20514011"
+description = "Side Fund Deposits - ISWL"
+type = "Expense"
+
+[[accounts]]
+code = "20214090"
+description = "Uncollected Side Fund Charges - ISWL"
+type = "Liability"
+
+[[accounts]]
+code = "20417545"
+description = "Uncollected Side Fund Charges Collected - ISWL"
+type = "Revenue"
+
+[[accounts]]
+code = "20614000"
+description = "Memo - Side Fund In Force - ISWL"
+type = "Asset"
+
+[[accounts]]
+code = "20616530"
+description = "Memo - Guaranteed Cash Value In Force - ISWL"
+type = "Asset"
+
+[[accounts]]
+code = "20616020"
+description = "Memo - Insurance In Force - ISWL"
+type = "Asset"
+
+[[accounts]]
+code = "20616531"
+description = "Memo - Surrender Value In Force - ISWL"
+type = "Asset"
+
+[[accounts]]
+code = "20616025"
+description = "Memo - Insurance In Force - Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20616534"
+description = "Memo - Surrender Value In Force - Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20619500"
+description = "Memo - Lives In Force - ISWL"
+type = "Asset"
+
+[[accounts]]
+code = "20619504"
+description = "Memo - Lives In Force - Par Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20619505"
+description = "Memo - Lives In Force - Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20112500"
+description = "Policy Loans - Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20412540"
+description = "Policy Loan Interest Income - Whole Life"
+type = "Revenue"
+
+[[accounts]]
+code = "20412500"
+description = "Policy Loans Opening Balance - Whole Life"
+type = "Revenue"
+
+[[accounts]]
+code = "20512500"
+description = "Loss on Policy Loans - Whole Life"
+type = "Expense"
+
+[[accounts]]
+code = "20612500"
+description = "Memo - Policy Loan Balance - Whole Life"
+type = "Asset"
+
+[[accounts]]
+code = "20218000"
+description = "Dividend Liability - Par WL"
+type = "Liability"
+
+[[accounts]]
+code = "20218010"
+description = "Dividend Accumulations - Par WL"
+type = "Liability"
+
+[[accounts]]
+code = "20518000"
+description = "Dividends to Policyholders - Par WL"
+type = "Expense"
+
+[[accounts]]
+code = "20518040"
+description = "Interest on Dividend Accumulations - Par WL"
+type = "Expense"
+
+[[accounts]]
+code = "20411003"
+description = "Premium - Dividends Applied - Par WL"
+type = "Revenue"
+
+[[accounts]]
+code = "20514013"
+description = "Dividend Accumulations Opening Balance - Par WL"
+type = "Expense"
+
+[[accounts]]
+code = "20614010"
+description = "Memo - Dividend Accumulations In Force - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20616021"
+description = "Memo - PUA Face Purchased - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20616022"
+description = "Memo - OYT Amount Purchased - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20616023"
+description = "Memo - PUA Insurance In Force - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20616024"
+description = "Memo - Insurance In Force - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20616533"
+description = "Memo - Surrender Value In Force - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20618040"
+description = "Memo - Dividend Interest Component - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20618041"
+description = "Memo - Dividend Mortality Component - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20618042"
+description = "Memo - Dividend Expense Component - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "20618500"
+description = "Memo - Expected Expense (Dividend Basis) - Par WL"
+type = "Asset"
+
+[[accounts]]
+code = "40411001"
+description = "Premium - Variable Annuity - Single"
+type = "Revenue"
+
+[[accounts]]
+code = "40214010"
+description = "Policyholder Account Values - Annuity"
+type = "Liability"
+
+[[accounts]]
+code = "40517540"
+description = "Fund Growth Credited - Variable Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40417542"
+description = "Contract Charge Income - Annuity"
+type = "Revenue"
+
+[[accounts]]
+code = "40417543"
+description = "Surrender Charge Income - Annuity"
+type = "Revenue"
+
+[[accounts]]
+code = "40417544"
+description = "Rider Fee Income - Annuity"
+type = "Revenue"
+
+[[accounts]]
+code = "40516020"
+description = "Death Benefits - Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40517000"
+description = "Guaranteed Living Benefit Payments - Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516530"
+description = "Surrender Benefits - Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516532"
+description = "Maturity Benefits - Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40514050"
+description = "Increase in Aggregate Reserves - Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40614000"
+description = "Memo - Account Value In Force - Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40616020"
+description = "Memo - Insurance In Force - Variable Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40616530"
+description = "Memo - Surrender Value In Force - Variable Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40619500"
+description = "Memo - Lives In Force - Variable Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40214011"
+description = "Policyholder Account Values - Fixed Annuity"
+type = "Liability"
+
+[[accounts]]
+code = "40411011"
+description = "Premium - Fixed Annuity - Single"
+type = "Revenue"
+
+[[accounts]]
+code = "40517546"
+description = "Interest Credited - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516535"
+description = "Partial Withdrawals - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40417546"
+description = "Surrender Charge Income - Fixed Annuity"
+type = "Revenue"
+
+[[accounts]]
+code = "40514051"
+description = "Increase in Aggregate Reserves - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516026"
+description = "Death Benefits - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516536"
+description = "Surrender Benefits - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40516537"
+description = "Maturity Benefits - Fixed Annuity"
+type = "Expense"
+
+[[accounts]]
+code = "40614011"
+description = "Memo - Account Value In Force - Fixed Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40616021"
+description = "Memo - Insurance In Force - Fixed Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40616531"
+description = "Memo - Surrender Value In Force - Fixed Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "40619501"
+description = "Memo - Lives In Force - Fixed Annuity"
+type = "Asset"
+
+[[accounts]]
+code = "00519000"
+description = "Reinsurance Premiums Ceded"
+type = "Expense"
+
+[[accounts]]
+code = "00419020"
+description = "Reinsurance Recoveries - Death"
+type = "Revenue"
+
+[[accounts]]
+code = "00419030"
+description = "Reinsurance Recoveries - Surrender"
+type = "Revenue"
+
+[[accounts]]
+code = "00419032"
+description = "Reinsurance Recoveries - Maturity"
+type = "Revenue"
+
+[[accounts]]
+code = "00419042"
+description = "Ceding Commission Income"
+type = "Revenue"
+
+[[accounts]]
+code = "00219000"
+description = "Reserve Credit for Reinsurance Ceded"
+type = "Liability"
+
+[[accounts]]
+code = "00112090"
+description = "Reinsurance Recoverables"
+type = "Asset"
+
+[[accounts]]
+code = "00413512"
+description = "Net Investment Income"
+type = "Revenue"
+
+[[accounts]]
+code = "00515500"
+description = "Commission Expense"
+type = "Expense"
+
+[[accounts]]
+code = "00513000"
+description = "DAC Amortization"
+type = "Expense"
+
+[[accounts]]
+code = "00619590"
+description = "Memo - Statistical Offset"
+type = "Liability"
+
+[[accounts]]
+code = "00214000"
+description = "Policy Reserves - Unallocated"
+type = "Liability"
+
+[[accounts]]
+code = "00514050"
+description = "Increase in Aggregate Reserves - Unallocated"
+type = "Expense"
+
+[[accounts]]
+code = "30517540"
+description = "Interest Credited to Account Value"
+type = "Expense"
+
+[[accounts]]
+code = "30417541"
+description = "Cost of Insurance Charges"
+type = "Revenue"
+
+[[accounts]]
+code = "30417542"
+description = "Policy Charge Income"
+type = "Revenue"
+
+[[accounts]]
+code = "30417545"
+description = "Uncollectable Charges Collected"
+type = "Revenue"
+
+[[accounts]]
+code = "R4030"
+description = "Realized Capital Gains (Losses)"
+type = "Revenue"
+
+[[accounts]]
+code = "X5010"
+description = "Claims Expense"
+type = "Expense"
+
+[[accounts]]
+code = "X5020"
+description = "Commission Expense"
+type = "Expense"
+
+[[accounts]]
+code = "X5030"
+description = "DAC Amortization"
+type = "Expense"
+
+[[accounts]]
+code = "X5040"
+description = "General and Administrative Expense"
+type = "Expense"
+
+[[accounts]]
+code = "X5050"
+description = "Maturity Benefits Paid"
+type = "Expense"
+
+[[accounts]]
+code = "X5060"
+description = "Surrender Benefits Paid"
+type = "Expense"
+
+[[accounts]]
+code = "X5070"
+description = "Increase in Aggregate Reserves"
+type = "Expense"
+
+[[accounts]]
+code = "L2015"
+description = "Reserve Credit for Reinsurance Ceded"
+type = "Liability"
+
+[[accounts]]
+code = "A1210"
+description = "Reinsurance Recoverables"
+type = "Asset"
+
+[[accounts]]
+code = "L2430"
+description = "Reinsurance Premiums Payable"
+type = "Liability"
+
+[[accounts]]
+code = "G44450"
+description = "COI Income"
+type = "Revenue"
+
+[[accounts]]
+code = "G44470"
+description = "Expense Charge Income"
+type = "Revenue"
+
+[[accounts]]
+code = "R4310"
+description = "Ceding Commission Income"
+type = "Revenue"
+
+[[accounts]]
+code = "R4330"
+description = "Reinsurance Recoveries"
+type = "Revenue"
+
+[[accounts]]
+code = "X5310"
+description = "Reinsurance Premiums Ceded"
+type = "Expense"
+
+[[accounts]]
+code = "00214001"
+description = "Policy Reserves - Unallocated - GAAP"
+type = "Liability"
+
+[[accounts]]
+code = "00514051"
+description = "Increase in Aggregate Reserves - Unallocated - GAAP"
+type = "Expense"
+
+[[accounts]]
+code = "00214002"
+description = "Policy Reserves - Unallocated - Tax"
+type = "Liability"
+
+[[accounts]]
+code = "00514052"
+description = "Increase in Aggregate Reserves - Unallocated - Tax"
+type = "Expense"
+
+[[accounts]]
+code = "40214003"
+description = "Policy Reserves - Variable Annuity - AG 43 CTE70"
+type = "Liability"
+
+[[accounts]]
+code = "40514053"
+description = "Increase in Aggregate Reserves - Variable Annuity - AG 43 CTE70"
+type = "Expense"
+
+[[accounts]]
+code = "40214004"
+description = "Policy Reserves - Variable Annuity - AG 43 CTE95"
+type = "Liability"
+
+[[accounts]]
+code = "40514054"
+description = "Increase in Aggregate Reserves - Variable Annuity - AG 43 CTE95"
+type = "Expense"
+
+[[accounts]]
+code = "00413520"
+description = "Realized Derivative Gains (Losses) - Hedging"
+type = "Revenue"
+
+[[accounts]]
+code = "00513520"
+description = "Derivative Transaction and Roll Costs"
+type = "Expense"

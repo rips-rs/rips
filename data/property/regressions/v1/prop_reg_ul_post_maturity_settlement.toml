@@ -1,0 +1,27 @@
+case_id = "prop_reg_ul_post_maturity_settlement"
+seed = 20261215
+generator_version = "prop-gen-v1.0.0"
+family = "universal_life"
+violated_rule = "prop_r5_maturity_cessation"
+expect_failure = false
+notes = "Clean-room MIT boundary fixture: legitimate post-maturity settlement disbursement allowed under PROP-R5."
+
+[input]
+kind = "life_contract"
+family = "universal_life"
+boundary = "post_maturity_settlement"
+issue_date = "2024-02-29"
+issue_age = 60
+term_years = 1
+maturity_month = 6
+projection_months = 9
+face_amount = 100000.0
+initial_av = 15000.0
+annual_premium = 3000.0
+crediting_rate = 0.04
+annual_q_x = 0.008
+annual_lapse_rate = 0.01
+bom_inforce = 1.0
+requested_loan = 0.0
+loan_interest_rate = 0.05
+simulate_post_maturity_settlement = true

@@ -1,0 +1,33 @@
+version = "v1"
+license = "MIT"
+reviewer = "model-validation@rips.example"
+approved_at = "2026-12-14"
+cases = [
+  { case_id = "ref_term_ord_001", relative_path = "term_prospective_reserve/ord_20y_level_term.toml", sha256 = "3cf3d0c39d4a6a8f97ce6b47601a3cf07bb39e9ea691adeb899a76e0b859abf6" },
+  { case_id = "ref_term_adv_001", relative_path = "term_prospective_reserve/adv_high_lapse_term.toml", sha256 = "4e7048eff5bea3a36d8eac557718a7527d01fb8aad92fb6725ce05693e1d2d7b" },
+  { case_id = "ref_wl_ord_001", relative_path = "whole_life_commutation/ord_whole_life_net_level.toml", sha256 = "20a74bb30390d357adefe64cc3fdd348c1b248d4e210a9f9716a439c6adff5ee" },
+  { case_id = "ref_ul_ord_001", relative_path = "sequential_ul_values/ord_ul_3month_rollforward.toml", sha256 = "07f20a0d4479144e6d66a48574708ec9978e6b02e7cd44b8529186e31a1c49d3" },
+  { case_id = "ref_ul_bnd_001", relative_path = "sequential_ul_values/bnd_ul_overloan_floor.toml", sha256 = "38791f3727858a285205196b60469ddb0ced5d3fee3291769c8df7161180cdb6" },
+  { case_id = "ref_ul_adv_001", relative_path = "sequential_ul_values/adv_ul_av_withdrawal_and_surrender.toml", sha256 = "a34ac408e0358fd8672517b3b3084b84e39f794b5b2e71a5876f71b0d85a24f7" },
+  { case_id = "ref_ann_ord_001", relative_path = "annuity_guarantees/ord_gmmb_bs_closed_form.toml", sha256 = "d002ce85d4b9635040e1ba93ed93be4a9a67010e20445fc4317424f1353e9201" },
+  { case_id = "ref_ann_bnd_001", relative_path = "annuity_guarantees/bnd_va_guarantee_reset_and_floor.toml", sha256 = "3eb38198d3fd611e25e2ad2394b72224154bfa680bbb1a197c40e9e8696d745e" },
+  { case_id = "ref_reins_ord_001", relative_path = "reinsurance_treaty/ord_yrt_and_coinsurance.toml", sha256 = "cd5fb1d5164673b2246fdec772c7e7a5cafcaa3e72f09adfd380b516815a1b93" },
+  { case_id = "ref_reins_bnd_001", relative_path = "reinsurance_treaty/bnd_coinsurance_zero_full_and_yrt_retention.toml", sha256 = "2b22b0e189553835afcdf71f4d4a49637d3efa477168a2bd80dd3bc2be878f02" },
+  { case_id = "ref_reins_adv_001", relative_path = "reinsurance_treaty/adv_excluded_coverage_and_inactive_window.toml", sha256 = "565c1b53c13c4dda275c597cdd6da54fd8329857ce18a43706d0fc989075e47e" },
+  { case_id = "ref_bond_ord_001", relative_path = "discounted_bond_cash_flows/ord_semiannual_coupon_bond.toml", sha256 = "4a18a4d6d8a61069057484fa9f0507e4042947d1545dd977ab65f658ec38a3e3" },
+  { case_id = "ref_bond_bnd_001", relative_path = "discounted_bond_cash_flows/bnd_zero_coupon_par_floor.toml", sha256 = "12f3a5c7bf6fc3068ed7360f2a2077ce540ab62c07e479ee7dc1ba5d787a13b9" },
+  { case_id = "ref_dur_ord_001", relative_path = "duration_by_repricing/ord_macaulay_and_bump_duration.toml", sha256 = "6285d0b3c3459665aafa8e4a746feda86cb4ee0c14c3067a49bf72a67be0a21d" },
+  { case_id = "ref_greek_ord_001", relative_path = "finite_difference_greeks/ord_va_put_central_fd.toml", sha256 = "58f7b2f851838dab4fc47cd64bf7a681110d8ea9378b9f071bea0e04b81d97b1" },
+  { case_id = "ref_cte_bnd_001", relative_path = "stochastic_aggregation/bnd_five_scenario_cte70_noninteger.toml", sha256 = "3f7fa95be8e7265dcb888b77793725323c62663b2584b603c1755a44fb012695" },
+  { case_id = "ref_term_bnd_001", relative_path = "term_prospective_reserve/bnd_1y_term_zero_terminal_reserve.toml", sha256 = "f1e72584e3d4e13acbf8d2013f554274ae4869abd205d0e88b541534d185e3cd" },
+  { case_id = "ref_cte_ord_001", relative_path = "stochastic_aggregation/ord_cte_floor_and_diversification_bridge.toml", sha256 = "830db70d3ce7af7f7692bb3ca34da2bab835a08e61e99f6eb483e66ff1c0ccbe" },
+  { case_id = "ref_bond_adv_001", relative_path = "discounted_bond_cash_flows/adv_discount_bond_sale_and_maturity_bridge.toml", sha256 = "706c5cc0917c6df4b3e06cec13676dea98952a73e8d6c2a82d30263bb0d5febd" },
+  { case_id = "ref_dur_bnd_001", relative_path = "duration_by_repricing/bnd_1m_short_maturity_duration_floor.toml", sha256 = "e27ae992bdd7c0b3ea03a79f90521c25872c3bd9cf29a4f0d88002a5804e63b4" },
+  { case_id = "ref_wl_bnd_001", relative_path = "whole_life_commutation/bnd_single_pay_and_terminal_age.toml", sha256 = "6f7ab2a6e84c34f7c54c022e4729ebc2f1dd10cd98856a0f52eafb832001bf2b" },
+  { case_id = "ref_wl_adv_001", relative_path = "whole_life_commutation/adv_substandard_high_mortality_zero_interest.toml", sha256 = "7af6e38fc0441a654a7895e244a28b246ba9aa0c41dfd4aa3f5eb0c7ac8ad515" },
+  { case_id = "ref_ann_adv_001", relative_path = "annuity_guarantees/adv_deep_itm_high_vol_gmmb.toml", sha256 = "0a2cc29df7080bbeba5a085b92a07ac9f8329f6051db90289293f4e0c9c9ccfe" },
+  { case_id = "ref_dur_adv_001", relative_path = "duration_by_repricing/adv_long_zero_coupon_high_yield.toml", sha256 = "392544cdbda014700982cd6d9385f34b8e86474f694b83bfc2f7013bd51de7c4" },
+  { case_id = "ref_greek_bnd_001", relative_path = "finite_difference_greeks/bnd_near_expiry_atm_put.toml", sha256 = "07a2301e255835580db5c69a39daad8b359902312c37d1996b0f00d776b7aa1d" },
+  { case_id = "ref_greek_adv_001", relative_path = "finite_difference_greeks/adv_crash_high_vol_put.toml", sha256 = "b162b82ad82eac6c1a1381dfe41bffe6e26b73219e3ec507076aae2387a4a8f8" },
+  { case_id = "ref_cte_adv_001", relative_path = "stochastic_aggregation/adv_skewed_tail_shock_cte90.toml", sha256 = "68a3aaa807e9270e7506119d3c85dbcfcf75845e146255c9ef669a66f61b10fe" },
+]

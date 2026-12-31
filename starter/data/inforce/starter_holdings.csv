@@ -1,0 +1,4 @@
+cusip,description,asset_class,naic_designation,par_value,coupon_rate,maturity_date,book_value,fair_value,accrued_interest,book_yield,oas,effective_duration,spread_duration,swap_direction,swap_floating_spread,swap_reset_months
+900000001,Synthetic Treasury Note 4.00% 2036,USGovt,1,500000,0.040,2036-01-01,500000,500000,0,0.040,,8.0,
+900000002,Synthetic Treasury Note 4.50% 2041,USGovt,1,500000,0.045,2041-01-01,500000,500000,0,0.045,,11.0,
+900000003,Synthetic Corporate Bond 5.25% 2033,Corporate,1,250000,0.0525,2033-01-01,250000,250000,0,0.0525,0.0090,6.1,5.9

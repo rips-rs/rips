@@ -1,0 +1,453 @@
+{{define "title"}}Trace — {{.RunID}}{{if .PolicyID}} / policy {{.PolicyID}}{{else if .HoldingID}} / holding {{.HoldingID}}{{end}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    {{if .PolicyID}}
+      <a href="/runs/{{.RunID}}/policy/{{.PolicyID}}/trace">policy {{.PolicyID}}</a>
+      {{if .Month}} &rsaquo;
+        <a href="/runs/{{.RunID}}/policy/{{.PolicyID}}/trace/{{.Month}}">month {{.Month}}</a>
+        {{if .Field}} &rsaquo; <span class="mono">{{.Field}}</span>{{end}}
+      {{end}}
+    {{else if .HoldingID}}
+      <a href="/runs/{{.RunID}}/holding/{{.HoldingID}}/trace">holding {{.HoldingID}}</a>
+      {{if .Month}} &rsaquo; <a href="/runs/{{.RunID}}/holding/{{.HoldingID}}/trace/{{.Month}}">month {{.Month}}</a>{{end}}
+    {{else}}
+      Trace
+    {{end}}
+</div>
+
+{{if .View | eq "index"}}
+    {{template "trace_index" .}}
+{{else if .View | eq "policy"}}
+    {{template "trace_policy" .}}
+{{else if .View | eq "month"}}
+    {{template "trace_month" .}}
+{{else if .View | eq "field"}}
+    {{template "trace_field" .}}
+{{else if .View | eq "holding"}}
+    {{template "trace_holding" .}}
+{{else if .View | eq "holding_month"}}
+    {{template "trace_holding_month" .}}
+{{end}}
+{{end}}
+
+{{/* ─── Index: traced policies, blocks, and holdings ────────────── */}}
+{{define "trace_index"}}
+<h1>Calculation Trace</h1>
+<p class="form-hint">Run <code>{{.RunID}}</code> has the following trace output. Each scope is a per-calculation DAG you can drill through: policy-level liability detail, block-level asset + liability aggregates, and per-holding asset detail for flagged bonds / MBS / swaps.</p>
+
+{{if .TracedPolicies}}
+<h2>Policies</h2>
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr><th>Policy ID</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .TracedPolicies}}
+            <tr>
+                <td class="mono">{{.}}</td>
+                <td><a href="/runs/{{$.RunID}}/policy/{{.}}/trace">open trace &rsaquo;</a></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{if .TracedBlocks}}
+<h2>Blocks</h2>
+<p class="form-hint">Block-level asset and liability aggregates. The per-policy and per-holding month pages pull their context ribbons from these.</p>
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr><th>Block ID</th></tr>
+        </thead>
+        <tbody>
+            {{range .TracedBlocks}}
+            <tr>
+                <td class="mono">{{.}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{if .TracedHoldings}}
+<h2>Holdings</h2>
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr><th>Holding ID</th><th></th></tr>
+        </thead>
+        <tbody>
+            {{range .TracedHoldings}}
+            <tr>
+                <td class="mono">{{.}}</td>
+                <td><a href="/runs/{{$.RunID}}/holding/{{.}}/trace">open trace &rsaquo;</a></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{if and (not .TracedPolicies) (not .TracedBlocks) (not .TracedHoldings)}}
+<div class="card">
+    <p class="form-hint">No traced output for this run. Re-run with <code>audit.capture_calculation_trace = true</code> and a non-empty <code>audit.policy_ids</code> and/or <code>audit.holding_ids</code>.</p>
+</div>
+{{end}}
+{{end}}
+
+{{/* ─── Policy landing: month selector + summary numbers ────────── */}}
+{{define "trace_policy"}}
+<h1>Fund Movement Trace &mdash; policy {{.PolicyID}}</h1>
+<p class="form-hint">{{len .Months}} months captured &middot; {{.RecordCount}} total records. Columns follow the AV walk: BOM &rarr; premium in &rarr; charges out &rarr; interest in &rarr; EOM. Click a month for the full calculation detail.</p>
+
+{{/* ─── Per-policy signal box ─────────────────────────────────────────
+     Rendered only when SolvedPremium or cap-binding is detected.
+     Matches the inline-detail style used elsewhere (border-left accent).   */}}
+{{if or .SolvedPremium (gt .LapsePreventionCapBindingCount 0)}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--accent, #3b7dd8);">
+  <dl style="margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 2rem;">
+    {{if .SolvedPremium}}
+    <div>
+      <dt style="font-size: 0.75rem; color: var(--text-muted, #666); text-transform: uppercase; letter-spacing: 0.04em;">Solved premium</dt>
+      <dd class="mono" style="margin: 0.1rem 0 0; font-size: 1rem;"
+          title="Policy was projected with PremiumStrategy::SolveToMaturity — engine bisected for the level annual premium that achieves CV &ge; DB at maturity."
+      >$&#8203;{{formatMoney (derefFloat .SolvedPremium)}} /yr <span class="form-hint">(CV &ge; DB at maturity)</span></dd>
+    </div>
+    {{end}}
+    {{if gt .LapsePreventionCapBindingCount 0}}
+    <div>
+      <dt style="font-size: 0.75rem; color: var(--warning, #c47800); text-transform: uppercase; letter-spacing: 0.04em;">Lapse-prevention cap binding</dt>
+      <dd class="mono" style="margin: 0.1rem 0 0; font-size: 1rem;"
+          title="The lapse-prevention top-up cap was binding in {{.LapsePreventionCapBindingCount}} month(s). Worst shortfall: ${{formatMoney .LapsePreventionMaxShortfall}} (gap &minus; cap). See the diagnostics page for the LapsePreventionCapBinding entries."
+      >{{.LapsePreventionCapBindingCount}} month(s) &mdash; worst shortfall $&#8203;{{formatMoney .LapsePreventionMaxShortfall}}</dd>
+    </div>
+    {{end}}
+  </dl>
+</div>
+{{end}}
+
+<div class="basis-toggle" role="group" aria-label="Fund basis">
+    <span class="basis-toggle-label">Basis:</span>
+    <a href="/runs/{{.RunID}}/policy/{{.PolicyID}}/trace?basis=block"
+       class="basis-pill {{if eq .Basis "block"}}basis-pill-active{{end}}"
+       title="Inforce-weighted totals — what the pool experienced">Per block</a>
+    <a href="/runs/{{.RunID}}/policy/{{.PolicyID}}/trace?basis=contract"
+       class="basis-pill {{if eq .Basis "contract"}}basis-pill-active{{end}}"
+       title="Per-contract values — undecremented walk closes arithmetically">Per contract</a>
+</div>
+
+<div class="card">
+    <table class="compact-table fund-trace-table">
+        <thead>
+            <tr>
+                <th>Month / Att Age</th>
+                <th class="text-right">BOM AV</th>
+                <th class="text-right">Prem</th>
+                <th class="text-right">Load</th>
+                <th class="text-right">Exp</th>
+                <th class="text-right">COI</th>
+                <th class="text-right">Int</th>
+                <th class="text-right">EOM AV</th>
+                <th class="text-right">Inforce</th>
+                <th class="text-right">CSV</th>
+                <th class="text-right">DB</th>
+                <th class="text-right" title="Lapse-prevention additional premium applied this month (capped). Zero when feature is off or no top-up needed.">Top-up</th>
+                <th>Flags</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .MonthSummaries}}
+            <tr>
+                <td class="mono">{{.Month}}{{if gt .AttainedAgeMonths 0}} <span class="att-age">&middot; {{div .AttainedAgeMonths 12}}</span>{{end}}</td>
+                <td class="mono text-right">{{formatMoney .BomAccountValue}}</td>
+                <td class="mono text-right">{{formatMoney .Premium}}</td>
+                <td class="mono text-right form-hint">{{if gt .PremiumLoad 0.0}}{{formatMoney .PremiumLoad}}{{else}}&mdash;{{end}}</td>
+                <td class="mono text-right">{{formatMoney (sub .ExpenseCharge .PremiumLoad)}}</td>
+                <td class="mono text-right">{{formatMoney .CoiCharge}}</td>
+                <td class="mono text-right">{{formatMoney .InterestCredited}}</td>
+                <td class="mono text-right">{{formatMoney .EomAccountValue}}</td>
+                <td class="mono text-right form-hint">{{if gt .EomInforce 0.0}}{{printf "%.4f" .EomInforce}}{{else}}&mdash;{{end}}</td>
+                <td class="mono text-right">{{formatMoney .SurrenderValue}}</td>
+                <td class="mono text-right">{{formatMoney .DeathBenefit}}</td>
+                <td class="mono text-right form-hint">{{if gt .LapsePreventionTopUp 0.0}}{{formatMoney .LapsePreventionTopUp}}{{else}}&mdash;{{end}}</td>
+                <td class="flag-cell">
+                    <span class="flag-chip {{if .NlgActive}}flag-ok{{else}}flag-off{{end}}" title="NLG {{if .NlgActive}}on{{else}}off{{end}}">N</span>
+                    <span class="flag-chip {{if .Tax7702Qualifies}}flag-ok{{else}}flag-bad{{end}}" title="7702 {{if .Tax7702Qualifies}}pass{{else}}fail{{end}}">7</span>
+                </td>
+                <td><a href="/runs/{{$.RunID}}/policy/{{$.PolicyID}}/trace/{{.Month}}">open &rsaquo;</a></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{/* ─── Month view: every record for one month, grouped by phase ── */}}
+{{define "trace_month"}}
+<h1>Policy {{.PolicyID}} — month {{.Month}}</h1>
+<p class="form-hint">Records grouped by projection phase. Click any <em>Field</em> to see its formula, inputs, and walk the DAG.</p>
+
+{{/* Fund movement strips — sticky at top. Two strips: per-contract
+     (undecremented charge walk, closes arithmetically) and per-block
+     (decremented, what the pool experienced; doesn't close because
+     the engine uses mid-month inforce for charge flows). */}}
+{{if .FundStrip}}
+<div class="fund-strip-stack">
+    {{template "fund_strip_row" (fundStripArgs .FundStrip.PerContract .FundStrip.EomInforce "Per contract" "charge walk closes: BOM + flows = Pre-Dec")}}
+    {{template "fund_strip_row" (fundStripArgs .FundStrip.Block .FundStrip.EomInforce "Per block" "inforce-weighted; mortality + lapse payouts explain any residual")}}
+</div>
+{{end}}
+
+{{if .PolicyMonthRibbon}}
+<div class="card" style="border-left: 3px solid var(--accent);">
+    <h3 style="margin-top:0">Block context — assets {{if .BlockID}}<span class="form-hint" style="font-weight:400">· block <code>{{.BlockID}}</code></span>{{end}}</h3>
+    <p class="form-hint">What the asset side was doing for this block during month {{.Month}}. Drill into <code>block_{{.BlockID}}.jsonl</code> for full detail.</p>
+    <table class="compact-table">
+        <thead><tr><th>Aggregate</th><th class="text-right">Value</th></tr></thead>
+        <tbody>
+            {{range .PolicyMonthRibbon}}
+            <tr><td>{{.Label}}</td><td class="mono text-right">{{formatValue .Value}}</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+<div class="card">
+    <table class="compact-table trace-phase-table">
+        <thead>
+            <tr>
+                <th>Field</th>
+                <th class="text-right">Value</th>
+                <th>Formula</th>
+                <th>Note</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .PhaseGroups}}
+            <tr class="phase-heading">
+                <td colspan="4">{{.Phase}}</td>
+            </tr>
+            {{range .Records}}
+            <tr>
+                <td><a href="/runs/{{$.RunID}}/policy/{{$.PolicyID}}/trace/{{$.Month}}/field/{{.Field}}" class="mono">{{.Field}}</a></td>
+                <td class="mono text-right">{{formatValue .Value}}</td>
+                <td class="mono form-hint">{{if .Formula}}{{deref .Formula}}{{else}}<span class="badge">leaf</span>{{end}}</td>
+                <td class="form-hint">{{if .Note}}{{deref .Note}}{{end}}</td>
+            </tr>
+            {{end}}
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{/* ─── Field drill-down: formula + inputs, each clickable ──────── */}}
+{{define "trace_field"}}
+<h1 class="mono">{{.Field}}</h1>
+<p class="form-hint">Phase: {{.Record.Phase}} &middot; Basis: {{.Record.Basis}} &middot; Month: {{.Month}}</p>
+
+<div class="card">
+    <dl class="detail-grid">
+        <div>
+            <dt>Value</dt>
+            <dd class="mono">{{formatValue .Record.Value}}</dd>
+        </div>
+        {{if .Record.Formula}}
+        <div class="full-width">
+            <dt>Formula</dt>
+            <dd class="mono">{{deref .Record.Formula}}</dd>
+        </div>
+        {{end}}
+        {{if .Record.Note}}
+        <div class="full-width">
+            <dt>Note</dt>
+            <dd>{{deref .Record.Note}}</dd>
+        </div>
+        {{end}}
+    </dl>
+</div>
+
+{{if .Record.Inputs}}
+<h2>Inputs</h2>
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th class="text-right">Value</th>
+                <th>Source</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .InputRows}}
+            <tr>
+                <td class="mono">{{.Ref.Name}}</td>
+                <td class="mono text-right">{{formatValue .Ref.Value}}</td>
+                <td>{{.SourceDisplay}}</td>
+                <td>
+                    {{if .Link}}
+                        <a href="{{.Link}}" class="mono">drill &rsaquo;</a>
+                    {{else if .DangleNote}}
+                        <span class="badge badge-bad" title="{{.DangleNote}}">dangling</span>
+                    {{else}}
+                        <span class="badge">leaf</span>
+                    {{end}}
+                </td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{else}}
+<p class="form-hint">This is a leaf record — no further inputs to drill into.</p>
+{{end}}
+{{end}}
+
+{{/* ─── Holding landing: month selector for a flagged holding ───── */}}
+{{define "trace_holding"}}
+<h1>Holding {{.HoldingID}} — calculation trace</h1>
+<p class="form-hint">{{len .Months}} months captured &middot; {{.RecordCount}} total records{{if .BlockID}} &middot; block <code class="mono">{{.BlockID}}</code>{{end}}. Click a month to see every value the orchestrator captured for this holding that month.</p>
+
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Month</th>
+                <th class="text-right">Par / Balance / Notional</th>
+                <th class="text-right">Primary Rate</th>
+                <th class="text-right">Monthly Income / Settlement</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .MonthSummaries}}
+            <tr>
+                <td>{{.Month}}</td>
+                <td class="mono text-right">{{formatCurrency .EomAccountValue}}</td>
+                <td class="mono text-right">{{formatValue .CoiCharge}}</td>
+                <td class="mono text-right">{{formatCurrency .InterestCredited}}</td>
+                <td><a href="/runs/{{$.RunID}}/holding/{{$.HoldingID}}/trace/{{.Month}}">open &rsaquo;</a></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{/* ─── Holding month view ──────────────────────────────────────── */}}
+{{define "trace_holding_month"}}
+<h1>Holding {{.HoldingID}} — month {{.Month}}</h1>
+<p class="form-hint">Per-holding leaf records emitted by the ALM orchestrator.{{if .BlockID}} Sits inside block <code class="mono">{{.BlockID}}</code>.{{end}}</p>
+
+{{if .HoldingMonthRibbon}}
+<div class="card" style="border-left: 3px solid var(--accent);">
+    <h3 style="margin-top:0">Block context — liabilities {{if .BlockID}}<span class="form-hint" style="font-weight:400">· block <code>{{.BlockID}}</code></span>{{end}}</h3>
+    <p class="form-hint">What the liability side was doing for this block during month {{.Month}}.</p>
+    <table class="compact-table">
+        <thead><tr><th>Aggregate</th><th class="text-right">Value</th></tr></thead>
+        <tbody>
+            {{range .HoldingMonthRibbon}}
+            <tr><td>{{.Label}}</td><td class="mono text-right">{{formatValue .Value}}</td></tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+
+{{range .PhaseGroups}}
+<h2>{{.Phase}}</h2>
+<div class="card">
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Field</th>
+                <th class="text-right">Value</th>
+                <th>Note</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Records}}
+            <tr>
+                <td class="mono">{{.Field}}</td>
+                <td class="mono text-right">{{formatValue .Value}}</td>
+                <td class="form-hint">{{if .Note}}{{deref .Note}}{{end}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+{{end}}
+{{end}}
+
+{{/* Shared strip row template used twice by trace_month — once per-contract, once per-block. */}}
+{{define "fund_strip_row"}}
+<div class="fund-strip">
+    <div class="fund-strip-caption">{{.Label}}</div>
+    <div class="fund-strip-group">
+        <div class="fund-strip-cell fund-strip-bom">
+            <span class="fund-strip-label">BOM AV</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.BomAV}}</span>
+        </div>
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-add">
+            <span class="fund-strip-label">+ Premium</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.Premium}}</span>
+        </div>
+        {{if gt .Walk.PremiumLoad 0.0}}
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-deduct">
+            <span class="fund-strip-label">&minus; Load</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.PremiumLoad}}</span>
+        </div>
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-deduct">
+            <span class="fund-strip-label">&minus; Exp</span>
+            <span class="fund-strip-value mono">{{formatCurrency (sub .Walk.ExpenseCharge .Walk.PremiumLoad)}}</span>
+        </div>
+        {{else}}
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-deduct">
+            <span class="fund-strip-label">&minus; Expense</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.ExpenseCharge}}</span>
+        </div>
+        {{end}}
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-deduct">
+            <span class="fund-strip-label">&minus; COI</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.CoiCharge}}</span>
+        </div>
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-add">
+            <span class="fund-strip-label">+ Interest</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.InterestCredited}}</span>
+        </div>
+        <div class="fund-strip-sep" aria-hidden="true"></div>
+        <div class="fund-strip-cell fund-strip-predec">
+            <span class="fund-strip-label">= Pre&#8209;Dec</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.PreDecAV}}</span>
+        </div>
+    </div>
+    <div class="fund-strip-group-gap" aria-hidden="true"></div>
+    <div class="fund-strip-group fund-strip-group-right">
+        <div class="fund-strip-cell fund-strip-eom">
+            <span class="fund-strip-label">EOM AV</span>
+            <span class="fund-strip-value mono">{{formatCurrency .Walk.EomAV}}</span>
+            {{if gt .EomInforce 0.0}}
+            <span class="fund-strip-sublabel">inforce {{printf "%.4f" .EomInforce}}</span>
+            {{end}}
+        </div>
+    </div>
+    <small class="fund-strip-basis">{{.Note}}</small>
+</div>
+{{end}}

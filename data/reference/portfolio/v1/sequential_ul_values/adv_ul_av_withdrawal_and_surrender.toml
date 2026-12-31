@@ -1,0 +1,34 @@
+case_id = "ref_ul_adv_001"
+version = "v1"
+class = "sequential_ul_values"
+regime = "adverse"
+title = "Universal Life account-value withdrawal roll-forward (100 + 20 + 3 - 4 - 9 = 110)"
+license = "MIT"
+provenance = "independent_spreadsheet_formula"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Opening AV=100, monthly premium=20, policy fee=4, credited monthly rate=3/116 (interest=3), partial withdrawal 9/119 (wd=9), closing AV=110."
+expected_intermediates = [
+  { id = "m1_interest_credited", label = "Month-1 credited interest", metric_id = "cash_flow", expected = 3.0 },
+  { id = "m1_withdrawal", label = "Month-1 gross partial withdrawal", metric_id = "cash_flow", expected = 9.0 },
+]
+expected_finals = [
+  { id = "m1_eom_av", label = "Month-1 ending account value", metric_id = "account_value", expected = 110.0 },
+  { id = "m1_surrender_value", label = "Month-1 cash surrender value", metric_id = "account_value", expected = 110.0 },
+]
+
+[inputs]
+kind = "ul_av_withdrawal"
+issue_age = 40
+face_amount = 100000.0
+initial_premium = 100.0
+annual_premium = 240.0
+premium_mode = 12
+monthly_policy_fee = 4.0
+annual_coi_per_1000 = 0.0
+credited_rate_annual = 0.35852509740224892
+withdrawal_rate_annual = 0.90756302521008392
+free_withdrawal_pct = 0.10
+fee_per_withdrawal = 0.0
+max_months = 1

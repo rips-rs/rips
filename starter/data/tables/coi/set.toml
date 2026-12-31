@@ -1,0 +1,10 @@
+# Synthetic closed-form annual COI table per $1,000 NAAR (MIT OR Apache-2.0 clean-room).
+# Formula: min(0.60 + 0.002 * x^2 / 10, 500.0).
+
+name = "coi"
+categorical = ["Gender", "Risk_Class"]
+
+[[table]]
+file = "table.csv"
+Gender = ["M", "F"]
+Risk_Class = ["SPF", "PF", "NS", "PSM", "SM"]

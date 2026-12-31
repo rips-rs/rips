@@ -1,0 +1,169 @@
+{{define "title"}}Archive{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 28px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span><span class="tm-cyan">ARCHIVE</span>
+    </div>
+
+    <!-- ── Header banner ──────────────────────────────────── -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">RUN ARCHIVE <span class="tm-code">ARC</span></div>
+            <div class="tm-panel-right">
+                <span class="tm-mono">showing <span class="tm-ink-2">{{.ShownCount}}</span> of {{.TotalCount}}</span>
+            </div>
+        </div>
+        <div class="tm-panel-body" style="padding: 10px 14px;">
+            <p class="tm-dim" style="margin: 0; font-size: 11.5px; max-width: 80ch;">
+                Every projection that has written a manifest to the output directory — each one reproducible from its pinned input hashes and lineage fingerprints. Filter by filing period, sort by recency / duration / workload.
+            </p>
+        </div>
+    </div>
+
+    <!-- ── Filter strip ───────────────────────────────────── -->
+    <div class="tm-panel" style="margin-bottom: 12px;">
+        <div class="tm-panel-body" style="padding: 10px 14px;">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px;">
+                <span class="small-caps" style="color: var(--tm-ink-faint);">Filing Period</span>
+                <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                    {{range .Periods}}
+                    <a href="/runs?period={{.ID}}&sort={{$.Sort}}"
+                       class="tm-btn{{if eq $.SelectedPeriod .ID}} tm-btn-primary{{end}}"
+                       style="padding: 3px 10px; font-size: 10px;">
+                        {{.Label}}
+                        <span class="tm-faint" style="margin-left: 6px; font-size: 9.5px;">{{.Count}}</span>
+                    </a>
+                    {{end}}
+                </div>
+
+                <span style="width: 1px; height: 18px; background: var(--tm-rule-2); margin: 0 4px;"></span>
+
+                <span class="small-caps" style="color: var(--tm-ink-faint);">Sort</span>
+                <div style="display: flex; gap: 4px;">
+                    <a href="/runs?period={{.SelectedPeriod}}&sort=recent"
+                       class="tm-btn{{if eq .Sort "recent"}} tm-btn-primary{{end}}"
+                       style="padding: 3px 10px; font-size: 10px;">Recent</a>
+                    <a href="/runs?period={{.SelectedPeriod}}&sort=duration"
+                       class="tm-btn{{if eq .Sort "duration"}} tm-btn-primary{{end}}"
+                       style="padding: 3px 10px; font-size: 10px;">Duration ↓</a>
+                    <a href="/runs?period={{.SelectedPeriod}}&sort=scenarios"
+                       class="tm-btn{{if eq .Sort "scenarios"}} tm-btn-primary{{end}}"
+                       style="padding: 3px 10px; font-size: 10px;">Workload ↓</a>
+                </div>
+
+                <span style="margin-left: auto;">
+                    <a href="/jobs/new" class="tm-btn tm-btn-primary">+ New Run</a>
+                    <a href="/jobs/new-set" class="tm-btn" style="margin-left: 4px;">+ Run-Set</a>
+                </span>
+            </div>
+        </div>
+    </div>
+
+    {{if not .Runs}}
+    <div class="tm-panel">
+        <div class="tm-panel-body" style="padding: 40px 20px; text-align: center; color: var(--tm-ink-dim);">
+            <div class="small-caps" style="margin-bottom: 6px;">no archived runs</div>
+            {{if ne .SelectedPeriod "all"}}
+            <div style="font-size: 12px;">
+                No manifests found in filing period <span class="tm-mono tm-cyan">{{.SelectedPeriod}}</span>.
+                <a href="/runs?period=all">Show all periods</a>.
+            </div>
+            {{else}}
+            <div style="font-size: 12px;">
+                No run manifests found. <a href="/jobs/new">Submit a projection</a> to start populating the archive.
+            </div>
+            {{end}}
+        </div>
+    </div>
+    {{else}}
+
+    <!-- ── Card grid ─────────────────────────────────────── -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px;">
+        {{range .Runs}}
+        <div class="tm-panel" style="display: flex; flex-direction: column;">
+            <!-- Card header -->
+            <div class="tm-panel-head">
+                <div class="tm-panel-title" style="display: flex; align-items: center; gap: 8px; overflow: hidden;">
+                    <span class="tm-dot tm-dot-{{if eq .Status "completed"}}lime{{else if eq .Status "failed"}}red{{else if eq .Status "running"}}cyan{{else}}slate{{end}}"></span>
+                    {{if .OrphanManifest}}
+                    <span class="tm-mono" title="No matching job row — manifest exists on disk only" style="color: var(--tm-ink-faint); font-size: 11.5px; text-transform: none; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;">
+                        {{if .RunName}}{{.RunName}}{{else}}{{.RunID}}{{end}}
+                    </span>
+                    {{else}}
+                    <a href="/jobs/{{.JobID}}" class="tm-mono" style="color: var(--tm-cyan); font-size: 11.5px; text-transform: none; letter-spacing: 0.04em; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px;">
+                        {{if .RunName}}{{.RunName}}{{else}}{{.RunID}}{{end}}
+                    </a>
+                    {{end}}
+                </div>
+                <div class="tm-panel-right">
+                    {{if .FilingPeriod}}<span class="tm-tag tm-tag-cyan">{{.FilingPeriod}}</span>{{end}}
+                </div>
+            </div>
+
+            <!-- Card body -->
+            <div class="tm-panel-body" style="padding: 10px 14px;">
+                <!-- Bases row -->
+                {{if .Bases}}
+                <div style="display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 10px;">
+                    {{range .Bases}}
+                    <span class="tm-tag tm-tag-{{if eq . "STAT"}}cyan{{else if eq . "GAAP"}}violet{{else if eq . "TAX"}}amber{{else if eq . "ECON"}}orange{{else}}slate{{end}}">{{.}}</span>
+                    {{end}}
+                </div>
+                {{end}}
+
+                <!-- Meta grid -->
+                <div style="display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 4px 12px; font-family: var(--tm-mono); font-size: 10.5px;">
+                    <span class="tm-faint">proj date</span>
+                    <span class="tm-mono">{{.ProjectionDate}}</span>
+                    <span class="tm-faint">duration</span>
+                    <span class="tm-mono">{{if gt .ElapsedMs 0}}{{formatRunMs .ElapsedMs}}{{else}}<span class="tm-faint">—</span>{{end}}</span>
+
+                    <span class="tm-faint">policies</span>
+                    <span class="tm-mono">{{.TotalPolicies}}</span>
+                    <span class="tm-faint">blocks</span>
+                    <span class="tm-mono">{{.BlocksProcessed}}</span>
+
+                    {{if .Recipe}}
+                    <span class="tm-faint">recipe</span>
+                    <span style="color: var(--tm-violet); font-family: var(--tm-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{.Recipe}}">{{.Recipe}}</span>
+                    {{else}}
+                    <span class="tm-faint">recipe</span>
+                    <span class="tm-faint">—</span>
+                    {{end}}
+                    <span class="tm-faint">outputs</span>
+                    <span class="tm-mono">{{.OutputsCount}}</span>
+                </div>
+
+                <!-- Action row -->
+                <div style="display: flex; gap: 4px; margin-top: 12px; flex-wrap: wrap; align-items: center;">
+                    {{if .OrphanManifest}}
+                    <span class="tm-tag tm-tag-slate" title="No matching job row — manifest exists on disk only. Trail/Verify/Audit/Trace still work because they read the on-disk manifest." style="font-size: 9px;">manifest only</span>
+                    {{else}}
+                    <a href="/jobs/{{.JobID}}" class="tm-btn tm-btn-primary" style="padding: 3px 10px; font-size: 10px;">Open</a>
+                    {{end}}
+                    <a href="/runs/{{.RunID}}/trail" class="tm-btn" style="padding: 3px 10px; font-size: 10px;">Trail</a>
+                    <a href="/runs/{{.RunID}}/verify" class="tm-btn" style="padding: 3px 10px; font-size: 10px;">Verify</a>
+                    {{if .HasMonthly}}<a href="/runs/{{.RunID}}/results" class="tm-btn" style="padding: 3px 10px; font-size: 10px;">Results</a>{{end}}
+                    {{if .HasAudit}}<a href="/runs/{{.RunID}}/audit" class="tm-btn" style="padding: 3px 10px; font-size: 10px;">Audit</a>{{end}}
+                    {{if .HasTrace}}<a href="/runs/{{.RunID}}/trace" class="tm-btn" style="padding: 3px 10px; font-size: 10px;">Fund Trace</a>{{end}}
+                </div>
+            </div>
+
+            <!-- Card footer -->
+            <div style="border-top: 1px solid var(--tm-rule); padding: 6px 14px; display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.015); font-family: var(--tm-mono); font-size: 9.5px; color: var(--tm-ink-faint);">
+                {{if .HashShort}}
+                <span>◉</span>
+                <span class="tm-dim">{{.HashShort}}</span>
+                {{else}}
+                <span class="tm-faint">no hash</span>
+                {{end}}
+                <span style="margin-left: auto;">status · <span class="tm-tag tm-tag-{{if eq .Status "completed"}}pos{{else if eq .Status "failed"}}red{{else if eq .Status "running"}}cyan{{else}}slate{{end}}" style="font-size: 9px;">{{.Status}}</span></span>
+            </div>
+        </div>
+        {{end}}
+    </div>
+    {{end}}
+</div>
+{{end}}

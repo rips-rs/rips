@@ -1,0 +1,57 @@
+# Minimal clean-room Universal Life starter product (MIT OR Apache-2.0).
+
+corridor_factors_table = "corridor_factors"
+
+[product]
+product_id = "UL_Starter"
+product_code = "UL_BASIC"
+coi_rate_convention = "Compound"
+guaranteed_interest_rate = 0.03
+
+[constraints]
+issue_age = [35, 36]
+face_amount = [25_000.0, 5_000_000.0]
+db_options = ["LevelA", "IncreasingB"]
+default_db_option = "LevelA"
+premium_modes = [1, 12]
+default_premium_mode = 12
+
+[[charges]]
+name = "policy_fee"
+amount = 60.0
+frequency = "Annual"
+basis = "Flat"
+
+[[charges]]
+name = "premium_load"
+amount = 0.05
+frequency = "PerPremium"
+basis = "PercentOfPremium"
+
+[[charges]]
+name = "unit_load"
+amount = 0.25
+frequency = "Monthly"
+basis = "PerThousand"
+
+[surrender_schedule]
+is_percentage = true
+charges = [0.08, 0.07, 0.06, 0.05, 0.04, 0.03, 0.02, 0.01]
+
+[[rate_table_mappings]]
+role = "coi"
+table = "coi"
+
+[[rate_table_mappings]]
+role = "unit_load"
+table = "unit_load"
+
+[[valuation_bases]]
+name = "best_estimate"
+method = "best_estimate_pv_continue_current"
+assumption_set = "starter_ul_best_estimate"
+
+[[valuation_bases]]
+name = "guaranteed_gpv"
+method = "gpv_guaranteed_continue_premiums_floored"
+assumption_set = "starter_ul_guaranteed_gpv"

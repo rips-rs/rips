@@ -1,0 +1,336 @@
+{{define "layout"}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RIPS — {{template "title" .}}</title>
+
+    <!-- Terminal typography: JetBrains Mono for data, Inter Tight for chrome/labels -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/style.css?v={{assetVersion}}">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.min.css">
+    <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/htmx-ext-sse@2.2.2" integrity="sha384-fw+eTlCc6suMoqoCCMFNwsMbylMOOuvfPOr9e2k7BQKA7vSmFNrZNay3jNlkNOi1" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script>
+    // Shared chart palette — reads the CSS custom properties set in
+    // style.css. The token names kept their old aliases (--accent, --bg,
+    // --data-1..6, --ink*, --rule*) on purpose so this helper doesn't
+    // need to change when the theme does. Individual charts just read
+    // window.RIPS_PALETTE and follow the theme automatically.
+    window.RIPS_PALETTE = (function() {
+        var root = getComputedStyle(document.documentElement);
+        var get = function(name) { return root.getPropertyValue(name).trim(); };
+        var data = [];
+        for (var i = 1; i <= 6; i++) data.push(get('--data-' + i));
+        return {
+            data:     data,
+            accent:   get('--accent'),
+            accentBright: get('--accent-bright'),
+            accentDim: get('--accent-dim'),
+            success:  get('--success'),
+            warning:  get('--warning'),
+            error:    get('--error'),
+            info:     get('--info'),
+            ink:      get('--ink'),
+            inkDim:   get('--ink-dim'),
+            inkFaint: get('--ink-faint'),
+            rule:     get('--rule'),
+            ruleStrong: get('--rule-strong'),
+            bg:       get('--bg'),
+            bgElevated: get('--bg-elevated'),
+        };
+    })();
+
+    if (window.Chart) {
+        Chart.defaults.font.family = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace';
+        Chart.defaults.font.size = 11;
+        Chart.defaults.color = window.RIPS_PALETTE.inkDim;
+        Chart.defaults.borderColor = window.RIPS_PALETTE.rule;
+        Chart.defaults.plugins.legend.labels.color = window.RIPS_PALETTE.ink;
+        Chart.defaults.plugins.tooltip.backgroundColor = window.RIPS_PALETTE.bgElevated;
+        Chart.defaults.plugins.tooltip.titleColor = window.RIPS_PALETTE.ink;
+        Chart.defaults.plugins.tooltip.bodyColor = window.RIPS_PALETTE.inkDim;
+        Chart.defaults.plugins.tooltip.borderColor = window.RIPS_PALETTE.accentDim;
+        Chart.defaults.plugins.tooltip.borderWidth = 1;
+        Chart.defaults.plugins.tooltip.padding = 10;
+        Chart.defaults.plugins.tooltip.titleFont = { family: '"Inter Tight", sans-serif', weight: '600', size: 11 };
+        Chart.defaults.plugins.tooltip.bodyFont = { family: '"JetBrains Mono", monospace', size: 11 };
+    }
+
+    window.UPLOT_DARK = (function() {
+        var P = window.RIPS_PALETTE;
+        var base = {
+            stroke: P.inkDim,
+            ticks: { stroke: P.ruleStrong, size: 6, width: 1 },
+            grid:  { stroke: P.rule, width: 1 },
+            font:  '10.5px "JetBrains Mono", ui-monospace, monospace',
+            labelFont: '10px "Inter Tight", sans-serif',
+            labelSize: 28,
+        };
+        return {
+            axis: function(overrides) {
+                var out = { stroke: base.stroke, font: base.font, labelFont: base.labelFont, labelSize: base.labelSize };
+                out.ticks = Object.assign({}, base.ticks);
+                out.grid  = Object.assign({}, base.grid);
+                if (overrides) {
+                    for (var k in overrides) {
+                        if (k === 'ticks' && overrides.ticks) {
+                            out.ticks = Object.assign({}, out.ticks, overrides.ticks);
+                        } else if (k === 'grid' && overrides.grid) {
+                            out.grid = Object.assign({}, out.grid, overrides.grid);
+                        } else {
+                            out[k] = overrides[k];
+                        }
+                    }
+                }
+                return out;
+            },
+            axes: function(overridesList) {
+                var self = this;
+                return (overridesList || []).map(function(o) { return self.axis(o); });
+            },
+            scales: function(additional) {
+                return Object.assign({ x: { time: false } }, additional || {});
+            },
+        };
+    })();
+    </script>
+</head>
+<body>
+    <!-- Skip-to-main link: first focusable element on the page so
+         keyboard users can jump past the ticker + header + nav.
+         Hidden visually until focused (see .tm-skip-link:focus). -->
+    <a href="#main-content" class="tm-skip-link">Skip to main content</a>
+
+    <!-- ── Ticker bar ────────────────────────────────────────── -->
+    <div class="tm-ticker" role="status" aria-label="Cluster status ticker">
+        <span class="tm-ticker-brand">RIPS · TERMINAL</span>
+        <span class="tm-ticker-item">
+            <span class="tm-ticker-label">BUILD</span>
+            <span class="tm-ticker-val">{{assetVersion}}</span>
+        </span>
+        <span class="tm-ticker-item">
+            <span class="tm-ticker-label">CLOCK</span>
+            <span class="tm-ticker-val" id="tm-ticker-clock">—</span>
+        </span>
+        <span class="tm-ticker-item">
+            <span class="tm-ticker-label">NET</span>
+            <span class="tm-ticker-val"><span class="tm-dot tm-dot-lime"></span>LINK</span>
+        </span>
+    </div>
+
+    <!-- ── Header · brand · nav · cmd-K · clock ─────────────── -->
+    <header class="tm-header">
+        <a href="/" class="tm-brand" aria-label="RIPS home">
+            <span class="tm-brand-mark" aria-hidden="true"></span>
+            RIPS <small>TRMNL</small>
+        </a>
+        <nav class="tm-nav" aria-label="Primary">
+            <a href="/" data-path="/"><kbd>F1</kbd> DASH</a>
+            <a href="/runs" data-path="/runs"><kbd>F2</kbd> RUNS</a>
+            <a href="/blocks" data-path="/blocks"><kbd>F3</kbd> BLK</a>
+            <a href="/extracts" data-path="/extracts"><kbd>F4</kbd> EXT</a>
+            <a href="/catalog" data-path="/catalog"><kbd>F5</kbd> CAT</a>
+            <a href="/workers" data-path="/workers"><kbd>F6</kbd> WRK</a>
+        </nav>
+        <button class="tm-cmd" type="button" id="tm-cmd-trigger" aria-label="Open command palette">
+            <span class="tm-cmd-prompt">›</span>
+            <span>Go to page, job, run…</span>
+            <span class="tm-cmd-hint"><kbd>⌘K</kbd></span>
+        </button>
+        <div class="tm-header-right" aria-hidden="true">
+            <span><span class="tm-dot tm-dot-cyan"></span>ONLINE</span>
+        </div>
+    </header>
+
+    <main id="main-content" tabindex="-1">
+        {{template "content" .}}
+    </main>
+
+    <!-- ── Cmd-K palette ─────────────────────────────────────── -->
+    <div class="tm-cmdk-backdrop" id="tm-cmdk-backdrop" hidden>
+        <div class="tm-cmdk" role="dialog" aria-modal="true" aria-label="Command palette">
+            <div class="tm-cmdk-input">
+                <span class="tm-cmd-prompt">›</span>
+                <input type="search" id="tm-cmdk-input" placeholder="Jump to page or action…" autocomplete="off" spellcheck="false">
+                <kbd>ESC</kbd>
+            </div>
+            <div class="tm-cmdk-list" id="tm-cmdk-list" role="listbox"></div>
+            <div class="tm-cmdk-foot">
+                <span><kbd>↑↓</kbd>Navigate</span>
+                <span><kbd>↵</kbd>Open</span>
+                <span><kbd>ESC</kbd>Close</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── Footer fkeys ──────────────────────────────────────── -->
+    <footer class="tm-footer">
+        <span class="tm-fkey"><kbd>F1</kbd><span>DASH</span></span>
+        <span class="tm-fkey"><kbd>F2</kbd><span>RUNS</span></span>
+        <span class="tm-fkey"><kbd>F3</kbd><span>BLK</span></span>
+        <span class="tm-fkey"><kbd>F4</kbd><span>EXT</span></span>
+        <span class="tm-fkey"><kbd>F5</kbd><span>CAT</span></span>
+        <span class="tm-fkey"><kbd>F6</kbd><span>WRK</span></span>
+        <span class="tm-fkey"><kbd>⌘K</kbd><span>CMD</span></span>
+        <span class="tm-footer-right">
+            <span>RIPS · RUST INSURANCE PROJECTION SYSTEM</span>
+        </span>
+    </footer>
+
+    <script>
+    // Active-nav highlighter — marks the current page in both the header
+    // nav and legacy body-level nav (unmigrated pages). Longest-prefix
+    // match so "/runs/abc" highlights "RUNS" without requiring per-page
+    // hints in the template.
+    (function() {
+        var path = window.location.pathname;
+        var best = null, bestLen = -1;
+        document.querySelectorAll('nav a[data-path]').forEach(function(a) {
+            var p = a.getAttribute('data-path');
+            if (p === '/' && path === '/') { if (bestLen < 0) { best = a; bestLen = 0; } return; }
+            if (p !== '/' && path.indexOf(p) === 0 && p.length > bestLen) {
+                best = a; bestLen = p.length;
+            }
+        });
+        if (best) best.classList.add('active');
+    })();
+
+    // Ticker clock — pure display, refreshes every second. Local time,
+    // 24h so an auditor reviewing a recorded screenshot can anchor it.
+    (function() {
+        var el = document.getElementById('tm-ticker-clock');
+        if (!el) return;
+        function pad(n) { return (n < 10 ? '0' : '') + n; }
+        function tick() {
+            var d = new Date();
+            el.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+        }
+        tick();
+        setInterval(tick, 1000);
+    })();
+
+    // Cmd-K palette — vanilla, no framework. Static route list for now;
+    // when we wire dynamic completion (jobs, runs, blocks) we POST to a
+    // JSON endpoint and merge results into this array.
+    (function() {
+        var ROUTES = [
+            { code: 'DASH', label: 'Dashboard',           href: '/',            hint: 'cluster state' },
+            { code: 'RUNS', label: 'Runs',                href: '/runs',        hint: 'projection history' },
+            { code: 'BLK',  label: 'Blocks',              href: '/blocks',      hint: 'product_type catalog' },
+            { code: 'EXT',  label: 'Extracts',            href: '/extracts',    hint: 'inforce_loads snapshots' },
+            { code: 'TRL',  label: 'Output Trail',        href: '/runs',        hint: 'pick a run → Trail' },
+            { code: 'NEW',  label: 'New Job',             href: '/jobs/new',    hint: 'submit single run' },
+            { code: 'SET',  label: 'New Run-Set',         href: '/jobs/new-set', hint: 'batch submission' },
+            { code: 'CAT',  label: 'Catalog',             href: '/catalog',     hint: 'products · assumptions · rate tables' },
+            { code: 'WRK',  label: 'Workers',             href: '/workers',     hint: 'compute cluster' },
+            { code: 'DIFF', label: 'Compare',             href: '/compare',     hint: 'side-by-side bases' },
+            { code: 'PERF', label: 'Performance',         href: '/performance', hint: 'latency · throughput' },
+            { code: 'UIX',  label: 'Terminal Preview',    href: '/terminal-preview', hint: 'design-system QA' },
+        ];
+        var backdrop = document.getElementById('tm-cmdk-backdrop');
+        var input    = document.getElementById('tm-cmdk-input');
+        var list     = document.getElementById('tm-cmdk-list');
+        var trigger  = document.getElementById('tm-cmd-trigger');
+        if (!backdrop || !input || !list) return;
+
+        var selected = 0;
+        var filtered = ROUTES.slice();
+        var dynamic = [];           // results from /api/cmdk/search
+        var fetchTimer = null;
+        var fetchSeq = 0;           // monotonic guard against out-of-order responses
+        function esc(s) { return String(s).replace(/[&<>"']/g, function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"})[c];}); }
+
+        function render() {
+            if (!filtered.length) {
+                list.innerHTML = '<div class="tm-cmdk-empty">No matches</div>';
+                return;
+            }
+            list.innerHTML = filtered.map(function(r, i) {
+                return '<a class="tm-cmdk-item' + (i === selected ? ' tm-cmdk-sel' : '') +
+                       '" href="' + esc(r.href) + '" data-idx="' + i + '">' +
+                       '<span class="tm-cmdk-code">' + esc(r.code) + '</span>' +
+                       '<span class="tm-cmdk-label">' + esc(r.label) + '</span>' +
+                       '<span class="tm-cmdk-hint">' + esc(r.hint) + '</span>' +
+                       '</a>';
+            }).join('');
+        }
+
+        // Merge static routes (always shown, filtered by the current
+        // query) with dynamic results (returned by the server for the
+        // current query). Static results come first so well-known
+        // pages are never pushed off the list by a flood of jobs.
+        function merge(q) {
+            var ql = (q || '').toLowerCase().trim();
+            var staticHits = !ql ? ROUTES.slice() : ROUTES.filter(function(r) {
+                return r.label.toLowerCase().indexOf(ql) !== -1 ||
+                       r.code.toLowerCase().indexOf(ql) !== -1 ||
+                       r.hint.toLowerCase().indexOf(ql) !== -1;
+            });
+            filtered = staticHits.concat(dynamic || []);
+            if (!filtered.length && ql) {
+                filtered = [{ code: '—', label: 'No matches for "' + ql + '"', href: '#', hint: '' }];
+            }
+            selected = 0;
+            render();
+        }
+
+        function scheduleFetch(q) {
+            if (fetchTimer) clearTimeout(fetchTimer);
+            if (!q) { dynamic = []; return; }
+            var seq = ++fetchSeq;
+            fetchTimer = setTimeout(function() {
+                fetch('/api/cmdk/search?q=' + encodeURIComponent(q))
+                    .then(function(r) { return r.ok ? r.json() : []; })
+                    .then(function(rows) {
+                        if (seq !== fetchSeq) return; // stale response
+                        dynamic = Array.isArray(rows) ? rows : [];
+                        merge(input.value);
+                    })
+                    .catch(function() { /* leave dynamic as-is on network error */ });
+            }, 120);
+        }
+
+        function filter(q) {
+            merge(q);
+            scheduleFetch(q);
+        }
+
+        function open() {
+            backdrop.hidden = false;
+            input.value = '';
+            filter('');
+            setTimeout(function() { input.focus(); }, 0);
+        }
+        function close() { backdrop.hidden = true; }
+
+        trigger && trigger.addEventListener('click', open);
+        backdrop.addEventListener('click', function(e) { if (e.target === backdrop) close(); });
+        input.addEventListener('input', function(e) { filter(e.target.value); });
+        input.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { close(); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); selected = Math.min(selected + 1, filtered.length - 1); render(); }
+            else if (e.key === 'ArrowUp')   { e.preventDefault(); selected = Math.max(selected - 1, 0); render(); }
+            else if (e.key === 'Enter' && filtered[selected]) { e.preventDefault(); window.location.href = filtered[selected].href; }
+        });
+
+        document.addEventListener('keydown', function(e) {
+            // ⌘K / Ctrl-K opens the palette from anywhere. Ignore when typing
+            // in a form field so we don't hijack normal editing keys.
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                if (backdrop.hidden) open(); else close();
+            } else if (e.key === 'Escape' && !backdrop.hidden) {
+                close();
+            }
+        });
+    })();
+    </script>
+</body>
+</html>
+{{end}}

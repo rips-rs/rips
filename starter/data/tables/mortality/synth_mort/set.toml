@@ -1,0 +1,10 @@
+# Synthetic closed-form mortality table (MIT OR Apache-2.0 clean-room).
+# Formula: q(x) = 1.0 for x >= 120, else min(0.0005 + 0.00003 * x^2 / 10, 1.0).
+
+name = "synth_mort"
+categorical = ["Gender", "Risk_Class"]
+
+[[table]]
+file = "table.csv"
+Gender = ["M", "F"]
+Risk_Class = ["SPF", "PF", "NS", "PSM", "SM"]

@@ -1,0 +1,173 @@
+{{define "title"}}Lineage — {{.Lineage.Group}} / {{.Lineage.Basis}}{{end}}
+
+{{define "content"}}
+<div style="padding: 10px 16px 28px;">
+
+    <div class="breadcrumb" style="margin: 0 0 8px;">
+        <a href="/">DASH</a><span>·</span>
+        <a href="/catalog">CAT</a><span>·</span>
+        <a href="/assumptions/{{.Lineage.Group}}">{{.Lineage.Group}}</a><span>·</span>
+        <span class="tm-cyan">LINEAGE</span><span>·</span>
+        <span class="tm-mono">{{.Lineage.Basis}}</span>
+    </div>
+
+    <!-- Identity header -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">
+                LINEAGE CHAIN <span class="tm-code">LIN</span>
+                <span class="tm-tag tm-tag-violet">{{.Lineage.Group}}</span>
+                <span class="tm-tag tm-tag-{{if eq .Lineage.Basis "STAT"}}cyan{{else if eq .Lineage.Basis "GAAP"}}violet{{else if eq .Lineage.Basis "TAX"}}amber{{else if eq .Lineage.Basis "ECON"}}orange{{else}}slate{{end}}">{{.Lineage.Basis}}</span>
+            </div>
+            <div class="tm-panel-right">
+                <a href="/assumptions/{{.Lineage.Group}}" class="tm-dim">recipe ›</a>
+            </div>
+        </div>
+        <div class="tm-panel-body" style="padding: 12px 14px;">
+            <p class="tm-dim" style="margin: 0; font-size: 11.5px; max-width: 80ch;">
+                The chain for <span class="tm-mono tm-violet">{{.Lineage.Group}}</span> on basis
+                <span class="tm-mono tm-cyan">{{.Lineage.Basis}}</span> — from the base mortality
+                table through {{.Lineage.AdjustmentCount}} ordered adjustment{{if ne .Lineage.AdjustmentCount 1}}s{{end}}
+                to the composed fingerprint that any run using this recipe must match.
+            </p>
+        </div>
+    </div>
+
+    <!-- Visual chain -->
+    <div class="tm-panel" style="margin-bottom: 10px;">
+        <div class="tm-panel-head">
+            <div class="tm-panel-title">TRUST CHAIN <span class="tm-code">TRS</span></div>
+            <div class="tm-panel-right"><span class="tm-faint">left → right · deterministic order</span></div>
+        </div>
+        <div class="tm-panel-body" style="padding: 20px 14px;">
+            <svg viewBox="0 0 780 132" preserveAspectRatio="xMidYMid meet"
+                 style="width: 100%; height: auto; font-family: var(--tm-mono);">
+                <defs>
+                    <!-- Arrow head — reused across all edges -->
+                    <marker id="chain-arrow" viewBox="0 0 10 10" refX="10" refY="5"
+                            markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--tm-rule-2)"/>
+                    </marker>
+                </defs>
+
+                <!-- Edges (drawn first so nodes sit on top) -->
+                <line x1="200" y1="66" x2="300" y2="66" stroke="var(--tm-rule-2)"
+                      stroke-width="1.5" marker-end="url(#chain-arrow)"/>
+                <line x1="480" y1="66" x2="580" y2="66" stroke="var(--tm-rule-2)"
+                      stroke-width="1.5" marker-end="url(#chain-arrow)"/>
+
+                <!-- Node 1 · Base Table (cyan) -->
+                <g>
+                    <rect x="20" y="26" width="180" height="80" fill="#0a0b0d"
+                          stroke="var(--tm-cyan)" stroke-width="1.5"/>
+                    <rect x="20" y="26" width="3" height="80" fill="var(--tm-cyan)"/>
+                    <text x="36" y="50" fill="var(--tm-ink-faint)" font-size="9"
+                          letter-spacing="1.5px">BASE TABLE</text>
+                    <text x="36" y="72" fill="var(--tm-ink-2)" font-size="13">{{.Lineage.BaseTableName}}</text>
+                    <text x="36" y="92" fill="var(--tm-cyan)" font-size="10"
+                          font-family="var(--tm-mono)">
+                        {{if .Lineage.BaseFileHash}}{{truncHash .Lineage.BaseFileHash}}{{else}}—{{end}}
+                    </text>
+                </g>
+
+                <!-- Node 2 · Adjustments (amber) -->
+                <g>
+                    <rect x="300" y="26" width="180" height="80" fill="#0a0b0d"
+                          stroke="{{if gt .Lineage.AdjustmentCount 0}}var(--tm-amber){{else}}var(--tm-rule-2){{end}}"
+                          stroke-width="1.5"/>
+                    <rect x="300" y="26" width="3" height="80"
+                          fill="{{if gt .Lineage.AdjustmentCount 0}}var(--tm-amber){{else}}var(--tm-rule-2){{end}}"/>
+                    <text x="316" y="50" fill="var(--tm-ink-faint)" font-size="9"
+                          letter-spacing="1.5px">ADJUSTMENTS</text>
+                    <text x="316" y="72" fill="var(--tm-ink-2)" font-size="13">
+                        {{.Lineage.AdjustmentCount}} step{{if ne .Lineage.AdjustmentCount 1}}s{{end}}
+                    </text>
+                    <text x="316" y="92" fill="{{if gt .Lineage.AdjustmentCount 0}}var(--tm-amber){{else}}var(--tm-ink-faint){{end}}"
+                          font-size="10" font-family="var(--tm-mono)">
+                        {{if gt .Lineage.AdjustmentCount 0}}{{.Lineage.AdjustmentOrder}}{{else}}no adjustments{{end}}
+                    </text>
+                </g>
+
+                <!-- Node 3 · Composed Fingerprint (violet) -->
+                <g>
+                    <rect x="580" y="26" width="180" height="80" fill="#0a0b0d"
+                          stroke="var(--tm-violet)" stroke-width="1.5"/>
+                    <rect x="580" y="26" width="3" height="80" fill="var(--tm-violet)"/>
+                    <text x="596" y="50" fill="var(--tm-ink-faint)" font-size="9"
+                          letter-spacing="1.5px">FINGERPRINT</text>
+                    <text x="596" y="72" fill="var(--tm-ink-2)" font-size="13">composed</text>
+                    <text x="596" y="92" fill="var(--tm-violet)" font-size="10"
+                          font-family="var(--tm-mono)">{{truncHash .Lineage.FinalFingerprint}}</text>
+                </g>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Two-column detail: Base + Fingerprint -->
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px;">
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">BASE TABLE <span class="tm-code">BAS</span></div>
+                <div class="tm-panel-right"><a href="/tables/{{.Lineage.BaseTableName}}" class="tm-dim">open ›</a></div>
+            </div>
+            <div class="tm-panel-body tm-flush">
+                <div class="detail-grid" style="border: none;">
+                    <div class="detail-item">
+                        <div class="detail-label">Table</div>
+                        <div class="detail-value"><a href="/tables/{{.Lineage.BaseTableName}}" class="tm-mono tm-cyan">{{.Lineage.BaseTableName}}</a></div>
+                    </div>
+                    <div class="detail-item">
+                        <div class="detail-label">Adjustments</div>
+                        <div class="detail-value">{{.Lineage.AdjustmentCount}}</div>
+                    </div>
+                    <div class="detail-item full-width" style="grid-column: 1 / -1;">
+                        <div class="detail-label">File Content Hash</div>
+                        <div class="detail-value">
+                            {{if .Lineage.BaseFileHash}}
+                            <code class="fingerprint" title="{{.Lineage.BaseFileHash}}">{{.Lineage.BaseFileHash}}</code>
+                            {{else}}
+                            <span class="tm-faint">—</span>
+                            {{end}}
+                        </div>
+                    </div>
+                </div>
+                <div style="padding: 10px 14px; border-top: 1px solid var(--tm-rule); background: rgba(255,255,255,0.015);">
+                    <p class="tm-mono tm-faint" style="margin: 0; font-size: 10.5px;">
+                        verify · <code style="color: var(--tm-ink-dim);">sha256sum data/tables/…/{{.Lineage.BaseTableName}}.csv</code>
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <div class="tm-panel">
+            <div class="tm-panel-head">
+                <div class="tm-panel-title">COMPOSED FINGERPRINT <span class="tm-code">FIN</span></div>
+                <div class="tm-panel-right">
+                    <span class="tm-tag tm-tag-violet">SHA-256</span>
+                </div>
+            </div>
+            <div class="tm-panel-body" style="padding: 14px;">
+                <code class="fingerprint" style="display: block; padding: 10px 12px; font-size: 12px; word-break: break-all; background: var(--bg-sunken); border: 1px solid var(--tm-rule); color: var(--tm-violet);">{{.Lineage.FinalFingerprint}}</code>
+                <p class="tm-dim" style="margin-top: 10px; font-size: 11px; line-height: 1.5;">
+                    Incorporates the base table content hash, every adjustment parameter, and the adjustment
+                    order. Any change to the underlying data or configuration produces a different fingerprint —
+                    a run whose manifest carries a different value for this basis cannot share audit findings
+                    with this one.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compare link back to recipe -->
+    <div class="tm-panel">
+        <div class="tm-panel-body" style="padding: 12px 14px; display: flex; gap: 10px; align-items: center;">
+            <span class="tm-dim" style="font-size: 11.5px;">Compare this chain side-by-side with another basis from the same recipe, or view the recipe's full component matrix.</span>
+            <span style="margin-left: auto; display: flex; gap: 6px;">
+                <a class="tm-btn" href="/compare?group={{.Lineage.Group}}&basis={{.Lineage.Basis}}">Compare</a>
+                <a class="tm-btn tm-btn-primary" href="/assumptions/{{.Lineage.Group}}">Recipe Detail</a>
+            </span>
+        </div>
+    </div>
+</div>
+{{end}}

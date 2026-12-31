@@ -1,0 +1,28 @@
+# Third-Party Notices
+
+This repository is dual-licensed under `MIT OR Apache-2.0` (`LICENSE-MIT` and
+`LICENSE-APACHE`). The following third-party components and reference artifacts
+have separate licenses or attribution notices:
+
+## Reference Comparison Fixtures
+
+- **`lifelib` (`uslib` VA reference comparison export)**
+  - Location: `data/reference/lifelib/` (consumed by `actuarial-math/tests/lifelib_va_us_s.rs`)
+  - Upstream: https://lifelib.io
+  - License: MIT License
+
+## Notable Transitive Dependencies
+
+- **`option-ext` (`0.2.0`)**
+  - Used unmodified via `actuarial-math -> directories -> dirs-sys -> option-ext`
+  - Upstream: https://github.com/soc/option-ext
+  - License: Mozilla Public License 2.0 (`MPL-2.0`)
+  - Source availability: Obtainable from crates.io and upstream repository above.
+
+## Other Dependencies
+
+All other Rust crates in `Cargo.lock` and Go modules in `rips-server/go.mod` are
+under permissive licenses (`MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`,
+`ISC`, `Zlib`, `Unicode-3.0`, `BSL-1.0`, `0BSD`, `CC0-1.0`, `Unlicense`, or dual
+expressions including one of these). If distributing prebuilt binaries, generate
+complete bundled dependency notices with `cargo-about` and `go-licenses`.

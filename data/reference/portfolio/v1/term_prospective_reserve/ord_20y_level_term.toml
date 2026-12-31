@@ -1,0 +1,29 @@
+case_id = "ref_term_ord_001"
+version = "v1"
+class = "term_prospective_reserve"
+regime = "ordinary"
+title = "20-year level term prospective net level premium reserve"
+license = "MIT"
+provenance = "commutation_hand_derivation"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Backward recursion A_t=v(q_{t+1}+p_{t+1}A_{t+1}), a_dot_t=1+v p_{t+1}a_dot_{t+1} with A_20=0, P=A_0/a_dot_0, V_t=100000*(A_t-P*a_dot_t) at i=4%."
+expected_intermediates = [
+  { id = "net_level_premium_annual", label = "Net level annual premium", metric_id = "cash_flow", expected = 482.76249323921115 },
+  { id = "terminal_reserve_y5", label = "Year-5 terminal reserve", metric_id = "statutory_reserve", expected = 1670.1898462204024 },
+  { id = "terminal_reserve_y10", label = "Year-10 terminal reserve", metric_id = "statutory_reserve", expected = 2388.538408782343 },
+]
+expected_finals = [
+  { id = "terminal_reserve_y15", label = "Year-15 terminal reserve", metric_id = "statutory_reserve", expected = 1938.7547112873483 },
+  { id = "terminal_reserve_y20", label = "Year-20 maturity boundary reserve", metric_id = "statutory_reserve", expected = 0.0 },
+]
+
+[inputs]
+kind = "term_net_level"
+issue_age = 35
+term = 20
+face_amount = 100000.0
+annual_premium = 0.0
+interest = 0.04
+mortality_rates = [0.001, 0.0015, 0.002, 0.0025, 0.003, 0.0035, 0.004, 0.0045, 0.005, 0.0055, 0.006, 0.0065, 0.007, 0.0075, 0.008, 0.0085, 0.009, 0.0095, 0.01, 0.0105]

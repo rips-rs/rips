@@ -1,0 +1,31 @@
+case_id = "ref_greek_bnd_001"
+version = "v1"
+class = "finite_difference_greeks"
+regime = "boundary"
+title = "Near-expiry per-$1 ATM Black-Scholes put Delta/Vega/Rho (FD vs forward AD)"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-15"
+effective_date = "2026-12-15"
+derivation_notes = "Closed-form per-$1 notional Black-Scholes put Delta=-exp(-q*tau)*N(-d1), Vega=S*exp(-q*tau)*phi(d1)*sqrt(tau), Rho=-K*tau*exp(-r*tau)*N(-d2) at S=K=1.0, tau=0.25, r=3%, q=0%, sigma=20%."
+expected_intermediates = [
+  { id = "put_delta_fd", label = "Central FD put Delta", metric_id = "pathwise_greek", expected = -0.45026177516988714 },
+  { id = "put_vega_fd", label = "Central FD put Vega", metric_id = "pathwise_greek", expected = 0.19791884347237476 },
+  { id = "put_rho_fd", label = "Central FD put Rho", metric_id = "pathwise_greek", expected = -0.12159150583090028 },
+]
+expected_finals = [
+  { id = "put_delta_ad", label = "Forward AD put Delta", metric_id = "pathwise_greek", expected = -0.45026177516988714 },
+  { id = "put_vega_ad", label = "Forward AD put Vega", metric_id = "pathwise_greek", expected = 0.19791884347237476 },
+]
+
+[inputs]
+spot = 1.0
+strike = 1.0
+tau = 0.25
+r = 0.03
+q = 0.0
+sigma = 0.20
+ds = 0.0001
+dsigma = 0.0001
+dr = 0.0001

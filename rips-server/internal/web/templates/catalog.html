@@ -1,0 +1,124 @@
+{{define "title"}}Data Catalog{{end}}
+
+{{define "content"}}
+<section class="page-hero">
+    <div class="kicker">Catalog · The Reference</div>
+    <h1>Data Catalog</h1>
+    <p class="lede">Products, assumptions, and rate tables loaded from <span class="mono">data/</span> and verified by SHA-256. Click any entry to inspect lineage, basis details, or rate-table variants.</p>
+</section>
+
+{{if .Catalog}}
+<section class="stat-row" aria-label="Catalog summary" style="margin-top: 1.5rem;">
+    <div class="stat-block">
+        <span class="stat-label">Products</span>
+        <span class="stat-value">{{len .Catalog.Products}}</span>
+        <span class="stat-sub">hashed &amp; lineage-verified</span>
+    </div>
+    <div class="stat-block">
+        <span class="stat-label">Assumption Groups</span>
+        <span class="stat-value">{{len .Catalog.Assumptions}}</span>
+        <span class="stat-sub">across all bases</span>
+    </div>
+    <div class="stat-block">
+        <span class="stat-label">Rate Tables</span>
+        <span class="stat-value">{{len .Catalog.RateTables}}</span>
+        <span class="stat-sub">loaded from <span class="mono">data/tables</span></span>
+    </div>
+    {{if .Catalog.Bundles}}
+    <div class="stat-block">
+        <span class="stat-label">Bundles</span>
+        <span class="stat-value">{{len .Catalog.Bundles}}</span>
+        <span class="stat-sub">with resolved discounting</span>
+    </div>
+    {{end}}
+</section>
+
+<div class="catalog-grid" style="margin-top: 1.5rem;">
+    <div class="card">
+        <h3>Products <span class="muted">({{len .Catalog.Products}})</span></h3>
+        <table class="compact-table">
+            <thead>
+                <tr><th>ID</th><th>File</th><th>Hash</th></tr>
+            </thead>
+            <tbody>
+                {{range .Catalog.Products}}
+                <tr>
+                    <td><a href="/products/{{.ID}}">{{.ID}}</a></td>
+                    <td class="mono muted">{{.FileName}}</td>
+                    <td class="mono muted" title="{{.FileHash}}">{{truncHash .FileHash}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="3" class="muted"><em>No products loaded.</em></td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h3>Assumptions <span class="muted">({{len .Catalog.Assumptions}})</span></h3>
+        <table class="compact-table">
+            <thead>
+                <tr><th>Group</th><th>Effective</th><th class="text-right">Bases</th><th>Hash</th></tr>
+            </thead>
+            <tbody>
+                {{range .Catalog.Assumptions}}
+                <tr>
+                    <td><a href="/assumptions/{{.Group}}">{{.Group}}</a></td>
+                    <td class="mono muted">{{.EffectiveStart}}</td>
+                    <td class="num">{{.BasisCount}}</td>
+                    <td class="mono muted" title="{{.FileHash}}">{{truncHash .FileHash}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="4" class="muted"><em>No assumption groups loaded.</em></td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+    <div class="card">
+        <h3>Rate Tables <span class="muted">({{len .Catalog.RateTables}})</span></h3>
+        <table class="compact-table">
+            <thead>
+                <tr><th>Name</th><th>File</th><th class="text-right">Variants</th><th>Hash</th></tr>
+            </thead>
+            <tbody>
+                {{range .Catalog.RateTables}}
+                <tr>
+                    <td><a href="/tables/{{.Name}}">{{.Name}}</a></td>
+                    <td class="mono muted">{{.FileName}}</td>
+                    <td class="num">{{.VariantCount}}</td>
+                    <td class="mono muted" title="{{.FileHash}}">{{truncHash .FileHash}}</td>
+                </tr>
+                {{else}}
+                <tr><td colspan="4" class="muted"><em>No rate tables loaded.</em></td></tr>
+                {{end}}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{{if .Catalog.Bundles}}
+<section class="card" style="margin-top: 1.5rem;">
+    <h3>Assumption Bundles <span class="muted">({{len .Catalog.Bundles}})</span></h3>
+    <p class="muted" style="margin-top: -0.25rem;">Per-bundle resolved discounting. The <strong>Discount Mode</strong> column is the live <span class="mono">[discount]</span> resolution — <span class="mono">flat(...)</span>, <span class="mono">constant_curve(...)</span>, <span class="mono">curves_per_step(...)</span>, or <span class="mono">derive_from_yield(...)</span> for spot-rate-curve discounting.</p>
+    <table class="compact-table">
+        <thead>
+            <tr><th>Bundle</th><th>Effective</th><th>Discount Mode</th><th class="text-right">Scalar Rate</th><th>Mortality</th><th>Hash</th></tr>
+        </thead>
+        <tbody>
+            {{range .Catalog.Bundles}}
+            <tr>
+                <td class="mono" title="{{.Description}}"><a href="/bundles/{{.BundleID}}">{{.BundleID}}</a></td>
+                <td class="mono muted">{{.EffectiveStart}}{{if .EffectiveEnd}} → {{.EffectiveEnd}}{{end}}</td>
+                <td class="mono" title="resolved [discount] section">{{.DiscountMode}}</td>
+                <td class="num">{{printf "%.4f" .DiscountRate}}</td>
+                <td class="mono muted">{{.MortalityTable}}</td>
+                <td class="mono muted" title="{{.FileHash}}">{{truncHash .FileHash}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</section>
+{{end}}
+{{else}}
+<p class="muted" style="margin-top: 1.5rem;"><em>Catalog not available — the engine inspect call has not yet populated it.</em></p>
+{{end}}
+{{end}}

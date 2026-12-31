@@ -1,0 +1,106 @@
+{{define "title"}}{{.AccountCode}} — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    <a href="/runs/{{.RunID}}/ledger">Ledger</a> &rsaquo;
+    {{.AccountCode}}
+</div>
+
+<h1>{{.AccountCode}}{{if .Description}} — {{.Description}}{{end}}</h1>
+{{if .AccountType}}<p><span class="badge">{{.AccountType}}</span></p>{{end}}
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong>
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .SubAccounts}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No postings to this account in this run.</strong>
+</div>
+{{else}}
+
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    {{.Entries}} entries &middot; debit {{.Debit}} &middot; credit {{.Credit}} &middot;
+    <strong>net {{.Net}}</strong>
+</div>
+
+<div class="card">
+    <h2>Sub-account split</h2>
+    {{if .Tagged}}
+    <p class="muted">
+        A sub-account is a tag that rolls up invisibly into this account — it is
+        for drill-down, never for a different accounting treatment. An account
+        whose entries are partly tagged shows the untagged share as its own row.
+    </p>
+    {{else}}
+    <p class="muted">
+        No entries on this account carry a sub-account tag. That is the normal
+        case: tags exist for the few accounts that carry more than one kind of
+        thing.
+    </p>
+    {{end}}
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th>Sub-account</th>
+                <th class="text-right">Entries</th>
+                <th class="text-right">Debit</th>
+                <th class="text-right">Credit</th>
+                <th class="text-right">Net</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .SubAccounts}}
+            <tr>
+                <td class="mono">{{if .SubAccount}}{{.SubAccount}}{{else}}<span class="muted">untagged</span>{{end}}</td>
+                <td class="mono text-right">{{.Entries}}</td>
+                <td class="mono text-right">{{.Debit}}</td>
+                <td class="mono text-right">{{.Credit}}</td>
+                <td class="mono text-right">{{.Net}}</td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Monthly movement</h2>
+    <p class="muted">
+        The balance column accumulates the net movement. For a memo account it
+        is the point: those post the monthly CHANGE precisely so the running
+        balance equals the level.
+    </p>
+    <table class="compact-table">
+        <thead>
+            <tr>
+                <th class="text-right">Month</th>
+                <th class="text-right">Debit</th>
+                <th class="text-right">Credit</th>
+                <th class="text-right">Net</th>
+                <th class="text-right">Balance</th>
+            </tr>
+        </thead>
+        <tbody>
+            {{range .Monthly}}
+            <tr>
+                <td class="mono text-right">{{.Month}}</td>
+                <td class="mono text-right">{{.Debit}}</td>
+                <td class="mono text-right">{{.Credit}}</td>
+                <td class="mono text-right">{{.Net}}</td>
+                <td class="mono text-right"><strong>{{.Balance}}</strong></td>
+            </tr>
+            {{end}}
+        </tbody>
+    </table>
+</div>
+
+{{end}}
+{{end}}

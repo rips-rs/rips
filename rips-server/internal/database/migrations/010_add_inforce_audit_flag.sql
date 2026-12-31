@@ -1,0 +1,12 @@
+-- Adds a per-policy `audit` flag to the inforce registry. A policy flagged
+-- here is selected for full per-policy tracestore capture (policy_monthly_period
+-- / policy_reserve_breakdown) on every run, unioned with the job-time
+-- AuditConfig (sample_rate / policy_ids) by the engine's resolve_audit_set.
+--
+-- This lets a stable per-policy "watch list" live with the data, so the same
+-- policies are captured consistently across every variant of a run-set sweep
+-- (block-liability-detail PR-2 / #89).
+--
+-- Additive and defaulted: existing rows and inforce loads that don't set it
+-- behave exactly as before (no policy flagged).
+ALTER TABLE inforce_policies ADD COLUMN IF NOT EXISTS audit BOOLEAN NOT NULL DEFAULT false;

@@ -1,0 +1,85 @@
+# Minimal clean-room starter valuation method library (MIT OR Apache-2.0).
+
+[[methods]]
+name = "stat_pv_paid_up_guaranteed_floored"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "paid_up"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [{ kind = "zero" }]
+
+[methods.recipe.offsets]
+stack = []
+
+[[methods]]
+name = "best_estimate_pv_continue_current"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "current"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "continue"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = []
+
+[methods.recipe.offsets]
+stack = []
+
+[[methods]]
+name = "gpv_guaranteed_continue_premiums_floored"
+
+[methods.recipe]
+reserve_formula = "pv_benefits_minus_pv_premiums"
+projection_basis = "guaranteed"
+
+[methods.recipe.projections]
+kind = "reprojected"
+
+[methods.recipe.valuation_premium]
+kind = "continue"
+
+[methods.recipe.expense_allowance]
+kind = "none"
+
+[methods.recipe.adequacy_ratio]
+kind = "unity"
+
+[methods.recipe.deficiency]
+kind = "disabled"
+
+[methods.recipe.floors]
+stack = [{ kind = "zero" }]
+
+[methods.recipe.offsets]
+stack = []

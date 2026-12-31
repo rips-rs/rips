@@ -1,0 +1,94 @@
+{{define "title"}}Diagnostics Patterns — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    <a href="/runs/{{.RunID}}/diagnostics">Diagnostics</a> &rsaquo;
+    Patterns
+</div>
+
+<h1>Diagnostics Patterns</h1>
+
+<div class="card form-hint" style="border-left: 3px solid var(--accent); padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    For every block-aggregated diagnostic in this run, shows how many
+    of the <strong>last {{.RunLimit}} terminal runs</strong> also hit
+    the same <code>(block_id, month, category)</code> natural key,
+    plus the per-run count statistics across those occurrences. The
+    variance-analysis question this page answers: <em>is the diagnostic
+    profile in this run normal for this block, or did something change?</em>
+</div>
+
+{{if not .Available}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--warning, #c47800);">
+    <strong>ClickHouse unavailable.</strong>
+</div>
+{{else if .ErrorMsg}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem; border-left: 3px solid var(--bad, #c83232);">
+    <strong>Query failed.</strong>
+    <pre class="error-detail">{{.ErrorMsg}}</pre>
+</div>
+{{else if not .Rows}}
+<div class="card" style="padding: 0.75rem 1rem; margin-bottom: 1rem;">
+    <strong>No diagnostics recorded for this run.</strong>
+    Either the run completed cleanly or the run pre-dates the
+    diagnostics persistence shipping.
+</div>
+{{else}}
+
+<section class="stat-row" style="display: flex; gap: 1rem; margin-bottom: 1rem;">
+    <div class="card stat-block" style="flex: 1; padding: 1rem;">
+        <div style="font-size: 1.5rem; font-weight: 600;">{{.TotalEvents}}</div>
+        <div class="form-hint">Aggregated rows in this run</div>
+    </div>
+    <div class="card stat-block" style="flex: 1; padding: 1rem;">
+        <div style="font-size: 1.5rem; font-weight: 600; color: var(--bad, #c83232);">{{.NewEvents}}</div>
+        <div class="form-hint">New (only in this run)</div>
+    </div>
+    <div class="card stat-block" style="flex: 1; padding: 1rem;">
+        <div style="font-size: 1.5rem; font-weight: 600; color: var(--accent, #2266cc);">{{.ChronicEvents}}</div>
+        <div class="form-hint">Chronic (in &ge; half of last {{.RunLimit}})</div>
+    </div>
+</section>
+
+<div class="results-scroll">
+<table class="compact-table">
+    <thead>
+        <tr>
+            <th class="text-right">Mo</th>
+            <th>Block</th>
+            <th>Category</th>
+            <th>Severity</th>
+            <th class="text-right">This Run #</th>
+            <th class="text-center">Recurrence</th>
+            <th class="text-right">Median #</th>
+            <th class="text-right">Max #</th>
+            <th>Sample policy ids</th>
+        </tr>
+    </thead>
+    <tbody>
+        {{$limit := .RunLimit}}
+        {{range .Rows}}
+        <tr>
+            <td class="mono text-right">{{.Month}}</td>
+            <td class="mono">{{.BlockID}}</td>
+            <td><span class="badge">{{.Category}}</span></td>
+            <td><span class="badge mono">{{.Severity}}</span></td>
+            <td class="mono text-right">{{.ThisRunCount}}</td>
+            <td class="text-center">
+                {{if .IsNew}}<span class="badge" style="background: var(--bad, #c83232); color: white;" title="Only seen in this run within the last {{$limit}} runs.">new</span>
+                {{else if .IsChronic}}<span class="badge" style="background: var(--accent, #2266cc); color: white;" title="Appears in {{.OccurrenceCount}} of the last {{$limit}} runs.">chronic {{.OccurrenceCount}}/{{$limit}}</span>
+                {{else}}<span class="badge mono">{{.OccurrenceCount}}/{{$limit}}</span>{{end}}
+            </td>
+            <td class="mono text-right">{{printf "%.1f" .MedianCount}}</td>
+            <td class="mono text-right">{{.MaxCount}}</td>
+            <td class="mono">{{.SamplePolicyIDs}}</td>
+        </tr>
+        {{end}}
+    </tbody>
+</table>
+</div>
+
+{{end}}
+{{end}}

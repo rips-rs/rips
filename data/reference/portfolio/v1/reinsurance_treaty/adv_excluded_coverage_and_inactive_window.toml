@@ -1,0 +1,32 @@
+case_id = "ref_reins_adv_001"
+version = "v1"
+class = "reinsurance_treaty"
+regime = "adverse"
+title = "Pre-effective treaty, expired YRT, excluded coverage, and active 40% coinsurance"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Pre-effective treaty (2027-01-01 > 2026-06-01), expired YRT (2026-05-31 < 2026-06-01), and unassigned product (EXCLUDED_PROD) all cede 0.0; active 40% coinsurance on claim 100.0 cedes 40.0 with 60.0 net."
+expected_intermediates = [
+  { id = "pre_eff_ceded_claim", label = "Pre-effective coinsurance ceded claim", metric_id = "cash_flow", expected = 0.0 },
+  { id = "expired_yrt_ceded", label = "Expired YRT ceded claim", metric_id = "cash_flow", expected = 0.0 },
+  { id = "excluded_coverage_ceded", label = "Unassigned excluded product ceded claim", metric_id = "cash_flow", expected = 0.0 },
+]
+expected_finals = [
+  { id = "active_coins_ceded", label = "Active 40% coinsurance ceded claim", metric_id = "cash_flow", expected = 40.0 },
+  { id = "active_coins_net", label = "Active 40% coinsurance net claim", metric_id = "cash_flow", expected = 60.0 },
+]
+
+[inputs]
+kind = "adv_excluded_and_inactive_window"
+projection_date = "2026-06-01"
+future_effective_date = "2027-01-01"
+past_expiry_date = "2026-05-31"
+attained_age = 45
+ceded_pct = 0.40
+inactive_claim = 1000.0
+active_claim = 100.0
+covered_product = "COVERED_PROD"
+excluded_product = "EXCLUDED_PROD"

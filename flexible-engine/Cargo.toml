@@ -1,0 +1,51 @@
+[package]
+name = "flexible-engine"
+version = "0.1.0"
+edition = "2024"
+description = "Universal Life / flexible-product cycle engine (ADR-002: database-free, async-free)"
+license = "MIT OR Apache-2.0"
+
+[dependencies]
+actuarial-math = { path = "../actuarial-math" }
+
+# Versions match actuarial-math/Cargo.toml exactly — the code being moved
+# compiles against these today, and a version drift here would be a behaviour
+# change smuggled in by a refactor.
+#
+# Derived from what flexible/ and assumptions/ actually import, not copied from
+# a wish list: rust_decimal and csv appear in neither and are deliberately
+# absent. Add a dependency when `cargo check -p flexible-engine` asks for it
+# after the move, not before.
+#
+# ADR-002 / R8: no tokio, tokio-postgres, deadpool-postgres, clickhouse, git2 or
+# wgpu. This crate stays database-free and async-free like the one it leaves.
+serde = { version = "1.0", features = ["derive", "rc"] }
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
+chrono = { version = "0.4", features = ["serde"] }
+thiserror = "2.0"
+tracing = "0.1"
+rayon = "1.10"
+uuid = { version = "1.19", features = ["v4", "serde"] }
+toml = "1.2"
+
+[dev-dependencies]
+tempfile = "3.24"
+criterion = "0.8"
+
+# For the cap-binding diagnostic assertions in
+# tests/lapse_prevention_integration.rs, which reads
+# insurance_core::diagnostics. Dev-only and deliberately so: once Task 11 gives
+# insurance-core a normal dependency on this crate, a *library* dependency here
+# would be a genuine cycle. Cargo permits a cycle that runs through a
+# dev-dependency; it must not be promoted.
+insurance-core = { path = "../insurance-core" }
+
+# Benchmarks for flexible machinery, moved here with the code they measure
+# (they name `lapse_prevention` and `derived` directly).
+[[bench]]
+name = "derived_blend_performance"
+harness = false
+
+[[bench]]
+name = "lapse_prevention_performance"
+harness = false

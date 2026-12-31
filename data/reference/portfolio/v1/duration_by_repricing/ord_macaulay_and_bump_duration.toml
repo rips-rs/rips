@@ -1,0 +1,24 @@
+case_id = "ref_dur_ord_001"
+version = "v1"
+class = "duration_by_repricing"
+regime = "ordinary"
+title = "5-year zero-coupon Macaulay and +/-1bp parallel repricing effective duration"
+license = "MIT"
+provenance = "closed_form_analytical"
+reviewer = "model-validation@rips.example"
+reviewed_at = "2026-12-14"
+effective_date = "2026-12-14"
+derivation_notes = "Zero-coupon 60-month bond at 5% annual yield: Macaulay duration=5.0y; effective duration=(V(y-dy)-V(y+dy))/(2*dy*V(y))."
+expected_intermediates = [
+  { id = "macaulay_duration", label = "Macaulay duration (years)", metric_id = "effective_duration", expected = 5.0 },
+]
+expected_finals = [
+  { id = "effective_duration_1bp", label = "Central +/-1bp repricing effective duration", metric_id = "effective_duration", expected = 4.761905064247519 },
+]
+
+[inputs]
+par_value = 1000.0
+coupon_rate = 0.0
+remaining_months = 60
+annual_yield = 0.05
+bump_dy = 0.0001

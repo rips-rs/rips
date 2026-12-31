@@ -1,0 +1,245 @@
+{{define "_job_form_fields"}}
+<!--
+  Shared new-job form fields. Rendered from /jobs/new and /jobs/new-set.
+  Every name= attribute is load-bearing — the POST handlers parse the
+  form into CreateJobRequest fields by exact name. Do not rename any
+  input without also updating pages.go. JS toggles that wire
+  contract-source and job-type are defined in the owning page
+  (toggleContractSource, toggleJobType) so the partial stays DOM-only.
+-->
+
+<!-- ── Run Identity ──────────────────────────────────────── -->
+<div class="tm-panel" style="margin-bottom: 12px;">
+    <div class="tm-panel-head">
+        <div class="tm-panel-title">RUN IDENTITY <span class="tm-code">ID</span></div>
+        <div class="tm-panel-right"><span class="tm-faint">required</span></div>
+    </div>
+    <div class="tm-panel-body">
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label for="run_name">Run Name</label>
+                <input type="text" id="run_name" name="run_name" placeholder="Q4 2025 Statutory">
+                <p class="form-hint">Display label used on the runs index and dashboard. Doesn't need to be unique.</p>
+            </div>
+            <div class="form-group">
+                <label for="owner">Owner <span class="tm-neg">*</span></label>
+                <input type="text" id="owner" name="owner" required>
+            </div>
+            <div class="form-group">
+                <label for="projection_date">Projection Date <span class="tm-neg">*</span></label>
+                <input type="date" id="projection_date" name="projection_date" required>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Data Sources ──────────────────────────────────────── -->
+<div class="tm-panel" style="margin-bottom: 12px;">
+    <div class="tm-panel-head">
+        <div class="tm-panel-title">DATA SOURCES <span class="tm-code">DAT</span></div>
+        <div class="tm-panel-right"><span class="tm-faint">contracts · holdings · spreads · behavior</span></div>
+    </div>
+    <div class="tm-panel-body">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="contract_source">Contract Source</label>
+                <select id="contract_source" name="contract_source" onchange="toggleContractSource()">
+                    <option value="csv">CSV File</option>
+                    <option value="database">Database</option>
+                </select>
+            </div>
+            <div class="form-group" id="contract-file-group">
+                <label for="contract_file">Contract File</label>
+                <select id="contract_file" name="contract_file">
+                    {{range .ContractFiles}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="form-group" id="contract-snapshot-group" style="display:none">
+                <label for="contract_snapshot">Database Snapshot</label>
+                <select id="contract_snapshot" name="contract_snapshot">
+                    {{range .ContractSnapshots}}
+                    <option value="{{.ID}}">{{.Label}}</option>
+                    {{end}}
+                </select>
+                {{if .ContractSourceErr}}
+                <p class="form-hint form-hint-error">{{.ContractSourceErr}}</p>
+                {{else if not .ContractSnapshots}}
+                <p class="form-hint">No inforce loads found. Insert a row in <code>inforce_loads</code> and populate <code>inforce_policies</code> to make this dropdown work.</p>
+                {{end}}
+            </div>
+            <div class="form-group">
+                <label for="holdings_file">Holdings File</label>
+                <select id="holdings_file" name="holdings_file">
+                    <option value="">— None (synthetic portfolio) —</option>
+                    {{range .HoldingsFiles}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="credit_spread_file">Credit Spreads · Current</label>
+                <select id="credit_spread_file" name="credit_spread_file">
+                    <option value="">— None —</option>
+                    {{range .CreditSpreadFiles}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="credit_spread_ultimate_file">Credit Spreads · Ultimate</label>
+                <select id="credit_spread_ultimate_file" name="credit_spread_ultimate_file">
+                    <option value="">— None (current only) —</option>
+                    {{range .CreditSpreadFiles}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="credit_spread_grading_months">Spread Grading · months</label>
+                <input type="number" id="credit_spread_grading_months" name="credit_spread_grading_months" value="60" min="0" max="360">
+            </div>
+            <div class="form-group full-width">
+                <label for="projection_assumptions">Projection Assumptions <span class="tm-faint">(optional)</span></label>
+                <select id="projection_assumptions" name="projection_assumptions">
+                    <option value="">— None (use product defaults) —</option>
+                    {{range .ProjectionAssumptionFiles}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+                <p class="form-hint">TOML file from <code>data/projection-assumptions/</code> that overlays policyholder-behavior assumptions (<code>lapse_prevention</code>, <code>premium_strategy</code>, <code>withdrawal_rate</code>, <code>loan_utilization_rate</code>) onto every product in this run. See <code>docs/products/projection_assumptions_reference.md</code> for the file format.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Projection ────────────────────────────────────────── -->
+<div class="tm-panel" style="margin-bottom: 12px;">
+    <div class="tm-panel-head">
+        <div class="tm-panel-title">PROJECTION <span class="tm-code">PRJ</span></div>
+        <div class="tm-panel-right"><span class="tm-faint">horizon · asset model · scenario mode</span></div>
+    </div>
+    <div class="tm-panel-body">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="projection_months">Projection Months</label>
+                <input type="number" id="projection_months" name="projection_months" value="120" min="1" max="1200">
+            </div>
+            <div class="form-group">
+                <label for="asset_model">Asset Model</label>
+                <select id="asset_model" name="asset_model">
+                    <option value="simple">Simple</option>
+                    <option value="bond_portfolio">Bond Portfolio</option>
+                </select>
+            </div>
+            <div class="form-group full-width">
+                <label for="job_type">Run Type</label>
+                <select id="job_type" name="job_type" onchange="toggleJobType()">
+                    <option value="projection">Single Projection</option>
+                    <option value="scenario">Scenario Analysis</option>
+                </select>
+            </div>
+            <div class="form-group" id="scenario-dir-group" style="display:none">
+                <label for="scenario_dir">Scenario Directory</label>
+                <select id="scenario_dir" name="scenario_dir">
+                    {{range .ScenarioDirs}}
+                    <option value="{{.}}">{{.}}</option>
+                    {{end}}
+                </select>
+            </div>
+            <div class="form-group" id="max-scenarios-group" style="display:none">
+                <label for="max_scenarios">Max Scenarios</label>
+                <input type="number" id="max_scenarios" name="max_scenarios" value="100" min="1" max="10000">
+            </div>
+            <div class="form-group full-width" id="rate-shock-group" style="display:none">
+                <label for="rate_shock_id">Layer DIRSA Shock <span class="tm-faint">(optional)</span></label>
+                <select id="rate_shock_id" name="rate_shock_id">
+                    <option value="">— None (baseline only) —</option>
+                    {{range .DirsaShockCatalog}}
+                    <option value="{{.ID}}">{{.Label}}</option>
+                    {{end}}
+                </select>
+                <p class="form-hint">Adds a Treasury-curve shock on top of every AIRG scenario path in the selected directory.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Assumption Overrides ──────────────────────────────── -->
+<div class="tm-panel" style="margin-bottom: 12px;">
+    <div class="tm-panel-head">
+        <div class="tm-panel-title">ASSUMPTION OVERRIDES <span class="tm-code">OVR</span></div>
+        <div class="tm-panel-right"><span class="tm-faint">optional · leave blank to use product defaults</span></div>
+    </div>
+    <div class="tm-panel-body">
+        <div class="form-grid">
+            <div class="form-group">
+                <label for="credited_rate_override">Credited Rate <span class="tm-faint">(%)</span></label>
+                <input type="number" id="credited_rate_override" name="credited_rate_override" step="0.01" placeholder="e.g. 4.5">
+            </div>
+            <div class="form-group">
+                <label for="mortality_multiplier">Mortality Multiplier</label>
+                <input type="number" id="mortality_multiplier" name="mortality_multiplier" step="0.01" placeholder="1.0" min="0.1" max="5.0">
+            </div>
+            <div class="form-group">
+                <label for="lapse_scale">Lapse Scale</label>
+                <input type="number" id="lapse_scale" name="lapse_scale" step="0.01" placeholder="1.0" min="0.0" max="5.0">
+            </div>
+            <div class="form-group full-width">
+                <label style="text-transform: none; letter-spacing: 0; color: var(--tm-ink); font-size: 11.5px; font-family: var(--tm-sans); font-weight: 400; display: inline-flex; align-items: center; gap: 6px;">
+                    <input type="checkbox" name="direction_change" value="true">
+                    Detect program direction changes
+                </label>
+                <p class="form-hint">Flags month-over-month step changes &gt; threshold in reserves (20%), account value (50% drop), earned rate (25%), or premium cash flow (15%). Override thresholds via API.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Audit & Trace ─────────────────────────────────────── -->
+<div class="tm-panel" style="margin-bottom: 12px;">
+    <div class="tm-panel-head">
+        <div class="tm-panel-title">AUDIT &amp; TRACE <span class="tm-code">AUD</span></div>
+        <div class="tm-panel-right"><span class="tm-faint">per-policy · per-holding</span></div>
+    </div>
+    <div class="tm-panel-body">
+        <div class="form-grid">
+            <div class="form-group full-width">
+                <label style="text-transform: none; letter-spacing: 0; color: var(--tm-ink); font-size: 11.5px; font-family: var(--tm-sans); font-weight: 400; display: inline-flex; align-items: center; gap: 6px;">
+                    <input type="checkbox" name="write_audit_detail" value="true" checked>
+                    Persist audit detail <span class="tm-faint">(ClickHouse)</span>
+                </label>
+                <p class="form-hint">On by default. Writes per-policy monthly &amp; reserve detail (<code>policy_monthly_period</code>, <code>policy_reserve_breakdown</code>, <code>block_asset_monthly</code>) to ClickHouse so the run is auditable and run-set variants are comparable. Uncheck only for very large production runs to skip the high-volume writes.</p>
+            </div>
+            <div class="form-group full-width">
+                <label for="audit_policy_ids">Policy IDs</label>
+                <textarea id="audit_policy_ids" name="audit_policy_ids" rows="3" placeholder="136, 137&#10;or one per line"></textarea>
+                <p class="form-hint">Comma- or newline-separated. Each id flags one policy for the audit rollforward (current basis, CG bucket waterfall, guaranteed-basis inner loop). Stays small — audit detail is per-policy.</p>
+            </div>
+            <div class="form-group full-width">
+                <label for="audit_holding_ids">Holding IDs</label>
+                <textarea id="audit_holding_ids" name="audit_holding_ids" rows="3" placeholder="CUSIP912828ZY2, CUSIP31283HXA1&#10;or one per line"></textarea>
+                <p class="form-hint">Comma- or newline-separated asset holding ids (CUSIPs or user-assigned). Flagged holdings get a per-holding calculation trace (bond par + coupon income, MBS prepayment/default state, swap settlements). Leave blank to skip per-holding detail; block-level asset aggregates are always emitted alongside any audit policy.</p>
+            </div>
+            <div class="form-group">
+                <label for="audit_sample_rate">Sample Rate</label>
+                <input type="number" id="audit_sample_rate" name="audit_sample_rate" step="0.001" min="0" max="1" placeholder="0.005">
+                <p class="form-hint">0–1. Adds a deterministic random sample on top of the explicit list. e.g. 0.005 ≈ 0.5%.</p>
+            </div>
+            <div class="form-group">
+                <label for="audit_sample_seed">Sample Seed</label>
+                <input type="number" id="audit_sample_seed" name="audit_sample_seed" min="0" placeholder="42">
+                <p class="form-hint">Same seed → same sample.</p>
+            </div>
+            <div class="form-group full-width">
+                <label style="text-transform: none; letter-spacing: 0; color: var(--tm-ink); font-size: 11.5px; font-family: var(--tm-sans); font-weight: 400; display: inline-flex; align-items: center; gap: 6px;">
+                    <input type="checkbox" name="audit_capture_trace" value="true">
+                    Capture calculation trace <span class="tm-faint">(ClickHouse tracestore)</span>
+                </label>
+                <p class="form-hint">Persists per-policy calculation trace values to ClickHouse (<code>policy_calculation_trace</code>) with formula + input refs for every traced policy. Required for the field-level drill-through at <code>/runs/{id}/policy/{id}/trace</code>.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{{end}}

@@ -1,0 +1,5 @@
+policy_id,product_id,issue_age,gender,risk_class,face_amount,annual_premium,premium_mode,issue_date
+1001,TERM_20,35,M,NS,250000,450,Annual,2026-01-01
+1002,TERM_20,36,F,PF,150000,320,Monthly,2024-06-01
+2001,ul_starter,35,M,NS,200000,3000,Monthly,2026-01-01
+2002,ul_starter,36,F,PF,300000,4200,Quarterly,2024-06-01

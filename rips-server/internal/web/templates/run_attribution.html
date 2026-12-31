@@ -1,0 +1,201 @@
+{{define "title"}}Attribution — {{.RunID}}{{end}}
+
+{{define "content"}}
+<div class="breadcrumb">
+    <a href="/">Dashboard</a> &rsaquo;
+    <a href="/runs">Runs</a> &rsaquo;
+    <a href="/runs/{{.RunID}}">{{.RunID}}</a> &rsaquo;
+    Attribution
+</div>
+
+<h1>Assumption Attribution Waterfall</h1>
+
+{{if not .Attribution}}
+<p class="muted">No attribution data available for this run. Enable attribution in the run configuration to generate waterfall analysis.</p>
+{{else}}
+
+<div class="detail-grid" style="margin-bottom:1.5rem">
+    <div class="detail-item">
+        <span class="detail-label">Strategy</span>
+        <span class="detail-value">{{.Attribution.Strategy}}</span>
+    </div>
+    <div class="detail-item">
+        <span class="detail-label">Variants</span>
+        <span class="detail-value">{{.Attribution.Stats.TotalVariants}}</span>
+    </div>
+    <div class="detail-item">
+        <span class="detail-label">Policies per Variant</span>
+        <span class="detail-value">{{.Attribution.Stats.PoliciesPerVariant}}</span>
+    </div>
+    <div class="detail-item">
+        <span class="detail-label">Elapsed</span>
+        <span class="detail-value mono">{{formatMs (int64 .Attribution.Stats.ElapsedMs)}}</span>
+    </div>
+</div>
+
+<div class="chart-grid">
+    <div class="chart-container">
+        <h3>Mortality Adjustment Waterfall (NPV Impact)</h3>
+        <div style="position:relative; height:320px">
+            <canvas id="chart-mortality-waterfall"></canvas>
+        </div>
+    </div>
+    <div class="chart-container">
+        <h3>Lapse Adjustment Waterfall (NPV Impact)</h3>
+        <div style="position:relative; height:320px">
+            <canvas id="chart-lapse-waterfall"></canvas>
+        </div>
+    </div>
+</div>
+
+<h2>Mortality Waterfall Detail</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Variant</th>
+            <th>PV Benefits</th>
+            <th>PV Premiums</th>
+            <th>NPV</th>
+            <th>Marginal Impact</th>
+        </tr>
+    </thead>
+    <tbody>
+    {{range $i, $v := .Attribution.MortalityWaterfall}}
+        <tr>
+            <td>{{$v.Label.Label}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalPvBenefits}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalPvPremiums}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalNpv}}</td>
+            <td class="mono text-right">
+                {{if gt $i 0}}
+                    {{formatCurrency (sub $v.CashFlows.TotalNpv (index $.MortNpvs (dec $i)))}}
+                {{else}}
+                    -
+                {{end}}
+            </td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+
+<h2>Lapse Waterfall Detail</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th>Variant</th>
+            <th>PV Benefits</th>
+            <th>PV Premiums</th>
+            <th>NPV</th>
+            <th>Marginal Impact</th>
+        </tr>
+    </thead>
+    <tbody>
+    {{range $i, $v := .Attribution.LapseWaterfall}}
+        <tr>
+            <td>{{$v.Label.Label}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalPvBenefits}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalPvPremiums}}</td>
+            <td class="mono text-right">{{formatCurrency $v.CashFlows.TotalNpv}}</td>
+            <td class="mono text-right">
+                {{if gt $i 0}}
+                    {{formatCurrency (sub $v.CashFlows.TotalNpv (index $.LapseNpvs (dec $i)))}}
+                {{else}}
+                    -
+                {{end}}
+            </td>
+        </tr>
+    {{end}}
+    </tbody>
+</table>
+
+<script>
+(function() {
+    if (typeof Chart === 'undefined') return;
+
+    var palette = window.RIPS_PALETTE.data.concat([window.RIPS_PALETTE.inkFaint]);
+
+    function buildWaterfall(canvasId, variants) {
+        if (!variants || variants.length === 0) return;
+
+        var labels = variants.map(function(v) { return v.label.label; });
+        var npvs = variants.map(function(v) { return v.cash_flows.total_npv; });
+
+        // Compute marginal impacts for waterfall
+        var marginals = [npvs[0]];
+        for (var i = 1; i < npvs.length; i++) {
+            marginals.push(npvs[i] - npvs[i-1]);
+        }
+
+        // Waterfall: floating bars (base + delta)
+        var bases = [0];
+        for (var j = 1; j < marginals.length; j++) {
+            bases.push(npvs[j-1]);
+        }
+
+        var colors = marginals.map(function(m) {
+            return m >= 0 ? 'rgba(22, 163, 74, 0.7)' : 'rgba(220, 38, 38, 0.7)';
+        });
+        // First bar is the base — use blue
+        colors[0] = 'rgba(26, 86, 219, 0.7)';
+
+        new Chart(document.getElementById(canvasId), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Base',
+                        data: bases,
+                        backgroundColor: 'transparent',
+                        borderWidth: 0
+                    },
+                    {
+                        label: 'Impact',
+                        data: marginals,
+                        backgroundColor: colors,
+                        borderWidth: 1
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { stacked: true },
+                    y: { stacked: true, title: { display: true, text: 'NPV ($)' } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: function(ctx) {
+                                if (ctx.datasetIndex === 0) return null;
+                                var val = ctx.raw;
+                                return (val >= 0 ? '+' : '') + '$' + val.toLocaleString('en-US', {maximumFractionDigits: 0});
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    var mortVariants = [
+        {{range .Attribution.MortalityWaterfall}}
+        { label: { label: {{.Label.Label}} }, cash_flows: { total_npv: {{.CashFlows.TotalNpv}} } },
+        {{end}}
+    ];
+
+    var lapseVariants = [
+        {{range .Attribution.LapseWaterfall}}
+        { label: { label: {{.Label.Label}} }, cash_flows: { total_npv: {{.CashFlows.TotalNpv}} } },
+        {{end}}
+    ];
+
+    buildWaterfall('chart-mortality-waterfall', mortVariants);
+    buildWaterfall('chart-lapse-waterfall', lapseVariants);
+})();
+</script>
+
+{{end}}
+{{end}}

@@ -1,0 +1,55 @@
+#!/bin/bash
+# RIPS Pre-push Hook
+#
+# Runs before every `git push` to catch issues before they reach the remote:
+#   1. Dependency vulnerability audit (cargo audit) — fails on any RustSec
+#      advisory not explicitly accepted in .cargo/audit.toml.
+#   2. Engine integration tests (`tests/engine_integration.rs`) — verify the
+#      rips-engine binary produces valid JSON-lines for the Go server
+#      (including `block_month_result` events), `inspect` emits a valid JSON
+#      catalog, legacy/inforce CSV loading works, and reinvestment/NAER/
+#      endowment-presolve dry-run gates pass.
+#
+# Skippable with: git push --no-verify
+#
+# Install with: ./scripts/install-hooks.sh
+
+set -euo pipefail
+
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+# 1. Dependency vulnerability audit. Run first so a known-bad dependency fails
+#    fast before the slower integration tests. Accepted, unfixable transitive
+#    advisories are tracked in .cargo/audit.toml. cargo-audit is optional: if it
+#    isn't installed we warn and continue rather than block the push.
+if command -v cargo-audit >/dev/null 2>&1 || cargo audit --version >/dev/null 2>&1; then
+    echo "Running RIPS pre-push dependency audit..."
+    if ! cargo audit --deny warnings; then
+        echo ""
+        echo -e "${RED}Push blocked: cargo audit found a security advisory.${NC}"
+        echo "Fix the dependency, or accept it in .cargo/audit.toml if it is"
+        echo "transitive, unreachable, and has no available fix."
+        echo "To bypass: git push --no-verify"
+        exit 1
+    fi
+    echo -e "${GREEN}Dependency audit passed.${NC}"
+else
+    echo -e "${YELLOW}cargo-audit not installed; skipping dependency audit.${NC}"
+    echo "  Install with: cargo install cargo-audit --locked"
+fi
+
+# 2. Engine integration tests.
+echo "Running RIPS pre-push integration tests..."
+if ! cargo test --test engine_integration 2>&1; then
+    echo ""
+    echo -e "${RED}Push blocked: engine integration tests failed.${NC}"
+    echo "Fix the issues above, then push again."
+    echo "To bypass: git push --no-verify"
+    exit 1
+fi
+
+echo -e "${GREEN}Integration tests passed.${NC}"
+exit 0
